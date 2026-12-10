@@ -13,7 +13,9 @@ repositories it removed or changed, so the report can say exactly what cleaning 
   8. missing values        licence, description, complexity -> "not specified"
   9. duplicates            no full_name twice
 
-Technologies and complexity are filled in Phase 6 (preprocess/technologies.py, complexity.py).
+ 10. technologies          frameworks, libraries and databases (technologies.py)
+
+Complexity is filled in Phase 6 (complexity.py).
 """
 
 from __future__ import annotations
@@ -26,6 +28,7 @@ import pandas as pd
 
 from discovery.collect.crawler import iter_jsonl
 from discovery.preprocess.readme import clean_readme
+from discovery.preprocess.technologies import find_technologies
 
 NS = "not specified"
 _WORD = re.compile(r"[a-z]+(?:'[a-z]+)?")
@@ -123,11 +126,14 @@ def build_corpus(raw_dir: str | Path, out_path: str | Path, config: dict | None 
     for c in ("license", "description"):
         df[c] = df[c].where(df[c].astype(str).str.strip() != "", NS)
     df["complexity"] = NS
-    df["technologies"] = [[] for _ in range(len(df))]
     step('missing values -> "not specified"', changed=sum(missing.values()),
          note=", ".join(f"{k}: {v}" for k, v in missing.items()) + "; complexity is filled in Phase 6")
 
     step("duplicates: full_name", ~df["full_name"].duplicated())
+
+    df["technologies"] = find_technologies(df)
+    step("technologies: frameworks, libraries, databases (config/technologies.yaml)",
+         changed=int((df["technologies"].map(len) > 0).sum()), note="programming languages stay in `language`")
 
     cols = ["full_name", "url", "name", "description", "readme", "topics", "languages", "language", "technologies",
             "complexity", "stars", "forks", "open_issues", "license", "created_at", "pushed_at", "contributors",
