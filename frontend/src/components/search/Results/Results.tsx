@@ -1,42 +1,65 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { cx } from "@/lib/cx";
-import { EASE } from "@/lib/motion";
+import { BOX_LAYOUT, EASE } from "@/lib/motion";
 import { useResultFilters } from "@/lib/search/filters";
-import { useMethods } from "@/hooks/useMethods";
-import type { SearchState } from "@/hooks/useSearch";
+import type { SearchState } from "@/lib/search/useSearch";
 import ui from "@/components/ui/primitives/primitives.module.css";
+import { ActiveFilters } from "../ActiveFilters";
 import { FilterButton } from "../FilterButton";
 import { FilterSheet } from "../FilterSheet";
 import { FilterSidebar } from "../FilterSidebar";
 import { MethodTabs } from "../MethodTabs";
+import { QueryChips } from "../QueryChips";
 import { ResultCard } from "../ResultCard";
 import { EmptyState, ErrorState } from "../ResultStates";
+import { SearchBox } from "../SearchBox";
 import { SearchProgress } from "../SearchProgress";
 import styles from "./Results.module.css";
 
-/** Results for the current query. Not remounted per query (the search bar above keeps focus while typing),
-    so the filters reset here when the query changes. */
+/** Results page for one query. Remounted per query, so filters reset on a new search. */
 export function Results({ search, onOpenRepo }: { search: SearchState; onOpenRepo: (name: string) => void }) {
   const { res, error, loading, method } = search;
   const f = useResultFilters(res?.results ?? []);
   const [sheet, setSheet] = useState(false);
   const stems = useMemo(() => new Set(res?.highlight ?? []), [res]);
-  const methods = useMethods(search.source);
-  const { clear } = f;
-  useEffect(() => clear(), [search.query]); // eslint-disable-line react-hooks/exhaustive-deps -- reset on a new query only
 
   return (
     <main className={styles.page}>
+      <div className={styles.topbar}>
+        <motion.div className={styles.box} layoutId="search-box" transition={BOX_LAYOUT}>
+          <SearchBox value={search.input} onChange={search.setInput} onSubmit={search.submit} />
+        </motion.div>
+        <div className={styles.chips}>{res && <QueryChips view={res} />}</div>
+        <AnimatePresence>
+          {loading && (
+            <motion.span
+              key="progress"
+              className={styles.progress}
+              initial={{ scaleX: 0 }}
+              animate={{
+                scaleX: 0.85,
+                transition: { duration: 1.1, ease: [0.1, 0.7, 0.3, 1] },
+              }}
+              exit={{
+                scaleX: 1,
+                opacity: 0,
+                transition: {
+                  scaleX: { duration: 0.2 },
+                  opacity: { duration: 0.3, delay: 0.15 },
+                },
+              }}
+            />
+          )}
+        </AnimatePresence>
+      </div>
+
       <div className={styles.content}>
         <FilterSidebar f={f} busy={!res} />
         <section className={styles.main}>
-          {/* centred over the result cards, level with the sidebar's heading */}
-          <div className={styles.methods}>
-            <MethodTabs value={method} onChange={search.setMethod} status={methods} />
-          </div>
+          <MethodTabs value={method} onChange={search.setMethod} />
 
           <div className={styles.summary}>
             <p className={styles.count} aria-live="polite">
@@ -53,9 +76,10 @@ export function Results({ search, onOpenRepo }: { search: SearchState; onOpenRep
             </p>
             {res && res.results.length > 0 && <FilterButton count={f.active + (f.sort !== "best" ? 1 : 0)} onClick={() => setSheet(true)} />}
           </div>
+          <ActiveFilters f={f} />
 
           {error ? (
-            <ErrorState error={error} onPreview={() => search.setSource("preview")} onRetry={() => search.submit(search.query)} onBm25={method !== "bm25" ? () => search.setMethod("bm25") : undefined} />
+            <ErrorState error={error} onPreview={() => search.setSource("preview")} onRetry={() => search.submit(search.query)} />
           ) : !res ? (
             <SearchProgress method={method} source={search.source} />
           ) : f.shown.length ? (
@@ -92,12 +116,12 @@ export function Results({ search, onOpenRepo }: { search: SearchState; onOpenRep
               </AnimatePresence>
             </ol>
           ) : (
-            <EmptyState hasFilters={f.active > 0} onClear={f.clear} />
+            <EmptyState hasFilters={f.active > 0} method={method} excluded={res.excluded} onClear={f.clear} onHybrid={() => search.setMethod("hybrid")} />
           )}
         </section>
       </div>
 
-      <FilterSheet open={sheet} onClose={() => setSheet(false)} f={f} shown={f.shown.length} />
+      <FilterSheet open={sheet} onClose={() => setSheet(false)} f={f} />
     </main>
   );
 }

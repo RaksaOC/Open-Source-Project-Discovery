@@ -1,5 +1,4 @@
 .wrap {
-  position: relative;
   display: flex;
   justify-content: center;
 }
@@ -49,67 +48,4 @@
   .tab {
     padding: 7px 11px;
   }
-}
-
-.off {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-/* tooltip: below the hovered tab, outside the scrolling row */
-.tip {
-  position: absolute;
-  top: calc(100% + 10px);
-  z-index: 8;
-  display: grid;
-  gap: 6px;
-  width: max-content;
-  max-width: min(280px, calc(100vw - 32px));
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: var(--btn-bg);
-  color: var(--btn-ink);
-  box-shadow: var(--pop);
-  pointer-events: none;
-  text-align: left;
-}
-.arrow {
-  position: absolute;
-  top: -5px;
-  left: 50%;
-  width: 10px;
-  height: 10px;
-  background: var(--btn-bg);
-  border-radius: 2px;
-  transform: translateX(-50%) rotate(45deg);
-}
-.tipHead {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 14px;
-}
-.tipHead b {
-  font-family: var(--f-display);
-  font-size: 1rem;
-  font-weight: 500;
-  letter-spacing: -0.01em;
-}
-.kind {
-  font: 500 10.5px/1 var(--f-mono);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: color-mix(in srgb, var(--accent) 72%, var(--btn-ink)); /* readable on the dark (light theme) and white (dark theme) tooltip */
-  white-space: nowrap;
-}
-.blurb {
-  font-size: 0.84rem;
-  line-height: 1.45;
-  color: color-mix(in srgb, var(--btn-ink) 82%, transparent);
-}
-.current {
-  font: 500 10.5px/1 var(--f-mono);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: color-mix(in srgb, var(--btn-ink) 60%, transparent);
 }

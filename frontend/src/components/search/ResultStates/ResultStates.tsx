@@ -1,36 +1,44 @@
-import type { SearchError } from "@/hooks/useSearch";
+import type { Method } from "@/lib/api/types";
+import type { SearchError } from "@/lib/search/types";
 import ui from "@/components/ui/primitives/primitives.module.css";
-import { EMPTY_ART } from "./emptyArt";
 import styles from "./ResultStates.module.css";
 
-/** No results: the illustration and a title. "Clear filters" only when filters hide everything. */
-export function EmptyState({ hasFilters, onClear }: { hasFilters: boolean; onClear: () => void }) {
+export function EmptyState({ hasFilters, method, excluded, onClear, onHybrid }: { hasFilters: boolean; method: Method; excluded: string[]; onClear: () => void; onHybrid: () => void }) {
+  const exact = method === "boolean" || method === "bm25" || method === "tfidf";
   return (
-    <div className={styles.empty}>
-      {/* static, bundled SVG (no user data): inlined so the theme colours and the animation reach its parts */}
-      <div className={styles.art} aria-hidden="true" dangerouslySetInnerHTML={{ __html: EMPTY_ART }} />
+    <div className={styles.box}>
       <b>No repositories matched.</b>
-      {hasFilters && (
-        <button className={`${ui.btn} ${ui.ghost}`} onClick={onClear}>
-          Clear filters
-        </button>
-      )}
+      <p>
+        {hasFilters
+          ? "Your filters hide every result."
+          : method === "boolean"
+            ? "Boolean search needs every word to appear exactly. Hybrid search also finds repositories that describe the same thing in other words."
+            : "Try fewer words, or describe what the project does rather than its name."}
+        {excluded.length > 0 && ` You excluded ${excluded.join(", ")}.`}
+      </p>
+      <div className={styles.actions}>
+        {hasFilters && (
+          <button className={`${ui.btn} ${ui.ghost}`} onClick={onClear}>
+            Clear filters
+          </button>
+        )}
+        {exact && (
+          <button className={`${ui.btn} ${ui.ghost}`} onClick={onHybrid}>
+            Try Hybrid search
+          </button>
+        )}
+      </div>
     </div>
   );
 }
 
-export function ErrorState({ error, onPreview, onRetry, onBm25 }: { error: SearchError; onPreview: () => void; onRetry: () => void; onBm25?: () => void }) {
+export function ErrorState({ error, onPreview, onRetry }: { error: SearchError; onPreview: () => void; onRetry: () => void }) {
   return (
     <div className={styles.box} role="alert">
-      <b>{error.kind === "unavailable" ? "Live search isn't ready." : error.kind === "offline" ? "The search API is offline." : error.kind === "invalid" ? "Try another query." : "Search failed."}</b>
+      <b>{error.kind === "not-implemented" ? "Live search isn't ready yet." : "Search failed."}</b>
       <p>{error.message}</p>
       <div className={styles.actions}>
-        {error.kind === "unavailable" && onBm25 && (
-          <button className={`${ui.btn} ${ui.primary}`} onClick={onBm25}>
-            Search with BM25
-          </button>
-        )}
-        <button className={`${ui.btn} ${error.kind === "unavailable" && onBm25 ? ui.ghost : ui.primary}`} onClick={onPreview}>
+        <button className={`${ui.btn} ${ui.primary}`} onClick={onPreview}>
           Use preview data
         </button>
         <button className={`${ui.btn} ${ui.ghost}`} onClick={onRetry}>

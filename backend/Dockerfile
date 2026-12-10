@@ -11,8 +11,6 @@ RUN pip install -r requirements.txt
 
 COPY pyproject.toml ./
 COPY src ./src
-COPY app ./app
-COPY main.py ./
 COPY config ./config
 COPY eval ./eval
 RUN pip install --no-deps -e . && mkdir -p data/raw data/processed data/index
@@ -23,4 +21,4 @@ USER app
 EXPOSE 8000
 HEALTHCHECK --interval=60s --timeout=10s --start-period=20s --retries=5 \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "discovery.api.app:app", "--host", "0.0.0.0", "--port", "8000"]

@@ -2,32 +2,29 @@
 
 import { motion } from "motion/react";
 import { useEffect, useMemo, useRef } from "react";
-import type { DataSource, Method } from "@/domain/search";
+import type { Method } from "@/lib/api/types";
 import { cx } from "@/lib/cx";
 import { capitalize, compact, monthYear } from "@/lib/format";
-import { METHOD_INFO, techLabel } from "@/domain/search";
-import type { ResultView, SearchView } from "@/domain/search";
+import { METHOD_INFO, techLabel } from "@/lib/search/labels";
+import type { ResultView, SearchView } from "@/lib/search/types";
 import ui from "@/components/ui/primitives/primitives.module.css";
 import { Highlight } from "../Highlight";
-import { GitHubCard } from "./GitHubCard";
 import styles from "./RepoDrawer.module.css";
 
-const TABLE_ORDER: Method[] = ["boolean", "tfidf", "bm25", "semantic", "hybrid"];
+const TABLE_ORDER: Method[] = ["boolean", "tfidf", "bm25", "embedding", "hybrid"];
 
 interface RepoDrawerProps {
   repo: ResultView;
-  /** The search it was opened from; none when browsing the corpus. */
-  view?: SearchView;
-  source: DataSource;
+  view: SearchView;
   onClose: () => void;
   onOpen: (name: string) => void;
 }
 
 /** Side panel with everything about one repository. */
-export function RepoDrawer({ repo, view, source, onClose, onOpen }: RepoDrawerProps) {
+export function RepoDrawer({ repo, view, onClose, onOpen }: RepoDrawerProps) {
   const panel = useRef<HTMLDivElement>(null);
-  const stems = useMemo(() => new Set(view?.highlight ?? []), [view]);
-  const inResults = !view || view.results.some((r) => r.full_name === repo.full_name);
+  const stems = useMemo(() => new Set(view.highlight), [view]);
+  const inResults = view.results.some((r) => r.full_name === repo.full_name);
   const [owner, name] = repo.full_name.split("/");
 
   useEffect(() => {
@@ -69,12 +66,12 @@ export function RepoDrawer({ repo, view, source, onClose, onOpen }: RepoDrawerPr
           <div className={styles.stats}>
             <Stat k="Stars" v={compact(repo.stars)} />
             <Stat k="Forks" v={compact(repo.forks)} />
-            {repo.complexity && repo.complexity !== "not specified" && <Stat k="Level" v={capitalize(repo.complexity)} />}
+            <Stat k="Level" v={capitalize(repo.complexity)} />
             {repo.updated && <Stat k="Updated" v={monthYear(repo.updated)} />}
           </div>
           <div className={ui.chips}>
             {repo.technologies.map((t) => (
-              <span key={t} className={cx(ui.chip, view?.parsed?.technologies.includes(t) && ui.chipHit)}>
+              <span key={t} className={cx(ui.chip, view.parsed?.technologies.includes(t) && ui.chipHit)}>
                 {techLabel(t)}
               </span>
             ))}
@@ -92,9 +89,9 @@ export function RepoDrawer({ repo, view, source, onClose, onOpen }: RepoDrawerPr
               </dl>
             </Section>
           )}
-          {view && !inResults && <p className={ui.small}>This repository isn’t in the results for “{view.query}”.</p>}
+          {!inResults && <p className={ui.small}>This repository isn’t in the results for “{view.query}”.</p>}
 
-          {view && inResults && repo.methodScores && repo.methodRanks && (
+          {inResults && repo.methodScores && repo.methodRanks && (
             <Section title="Score by method" note={`Text score for “${view.query}” under each method, and the rank it would get there.`}>
               <table className={styles.scores}>
                 <tbody>
@@ -152,8 +149,7 @@ export function RepoDrawer({ repo, view, source, onClose, onOpen }: RepoDrawerPr
                       <b>{x.full_name.split("/")[1]}</b>
                       <span>{x.description}</span>
                       <span className={ui.muted}>
-                        ★ {compact(x.stars)}
-                        {x.complexity && x.complexity !== "not specified" && ` · ${x.complexity}`}
+                        ★ {compact(x.stars)} · {x.complexity}
                       </span>
                     </button>
                   </li>
@@ -163,8 +159,10 @@ export function RepoDrawer({ repo, view, source, onClose, onOpen }: RepoDrawerPr
           )}
 
           <footer className={styles.foot}>
-            {source === "live" ? (
-              <GitHubCard fullName={repo.full_name} url={repo.url} updated={repo.updated} />
+            {view.source === "live" ? (
+              <a className={cx(ui.btn, ui.primary)} href={repo.url} target="_blank" rel="noreferrer">
+                Open on GitHub ↗
+              </a>
             ) : (
               <>
                 <span className={cx(ui.btn, ui.primary)} aria-disabled="true" title="Sample data: this repository doesn't exist on GitHub">

@@ -6,7 +6,7 @@
   height: 50px;
   padding: 0 6px 0 20px;
   border-radius: var(--r-pill);
-  background: transparent;
+  background: var(--bg);
   border: 1.5px solid var(--line);
   transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
 }
@@ -15,7 +15,6 @@
   box-shadow: 0 0 0 4px var(--accent-soft);
 }
 .large {
-  background: var(--bg); /* the landing box keeps its solid fill */
   height: 64px;
   padding-left: 24px;
   box-shadow: var(--pop);

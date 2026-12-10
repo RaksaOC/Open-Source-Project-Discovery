@@ -76,24 +76,12 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
 pip install -e .
 cp .env.example .env        # then paste a GitHub token into GITHUB_TOKEN
-pytest                      # unit tests + the API on a tiny corpus
-python -m discovery index   # fit all five methods on data/processed/corpus.parquet -> data/index/
-                            # (--no-semantic: Boolean, TF-IDF and BM25 only, ~40 s, no model download)
-uvicorn main:app --reload --port 8100
+pytest                      # smoke tests: every module imports, API answers
+uvicorn discovery.api.app:app --reload --port 8100
 ```
 
-The API is layered like this (one direction only: api → services → engine + repositories):
-
-| Layer | File | Does |
-|---|---|---|
-| HTTP | `app/api.py` | routes, status codes, error messages |
-| Services | `app/services.py` | search, the method list, health |
-| Domain | `app/domain.py` | the response shapes and rules (default method, README snippet) |
-| Repositories | `app/repositories.py` | the only code that reads `corpus.parquet` |
-| Engine | `src/discovery/search.py` | the only code that touches `data/index/`: the notebooks' method classes |
-
-`GET /api/search?q=…&method=hybrid&k=10`, `GET /api/methods`, `GET /api/health`. If the index
-or the semantic model is missing the API still starts; `/api/health` says what to run.
+Unbuilt parts raise `NotImplementedError`; the API returns that as **501** so the frontend can
+show "not built yet".
 
 ## Frontend setup (local)
 
@@ -104,17 +92,6 @@ cd frontend
 npm install
 npm run dev                 # http://localhost:3300
 ```
-
-The search UI is layered the same way as the API:
-
-| Folder | Does |
-|---|---|
-| `src/domain/` | the shapes the UI renders and the method list (mirrors `backend/app/domain.py`) |
-| `src/services/` | `ports.ts`: what the UI needs from a backend; `index.ts`: picks live or preview |
-| `src/data/api/` | the live adapter: calls `/api/*` and maps the API's shapes onto the domain |
-| `src/data/mock/` | the preview adapter: sample repositories with random ranking, no backend needed |
-| `src/hooks/` | `useSearch`, `useHealth`, `useMethods`: components only talk to these |
-| `src/components/` | UI only; never fetches |
 
 Tour copy lives in `src/content/steps.ts`, one animated scene per step in `src/components/scenes/`.
 The look (Deep Lab, from the study hub) is set internally in `src/theme/config.ts`, one CSS file

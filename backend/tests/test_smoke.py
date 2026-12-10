@@ -29,12 +29,7 @@ MODULES = [
     "discovery.query.parser",
     "discovery.evaluation.metrics",
     "discovery.evaluation.runner",
-    "app.settings",
-    "app.domain",
-    "app.repositories",
-    "app.services",
-    "app.api",
-    "main",
+    "discovery.api.app",
 ]
 
 

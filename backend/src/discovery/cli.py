@@ -2,9 +2,8 @@
 
   collect     fetch repositories from GitHub into data/raw (list → sample → fetch; resumable)
   preprocess  build data/processed/corpus.parquet (+ cleaning_log.csv)
-  technologies  fill the technologies column of an existing corpus (no re-cleaning; indexes stay valid)
-  index       fit every search method on the corpus and save them to data/index/ (the API loads these)
-  search      run one query from the terminal, against data/index/
+  index       build inverted index, TF-IDF, BM25, embeddings, graph
+  search      run one query from the terminal
   pool        build the labelling pool for evaluation
   evaluate    compute the metric table
 
@@ -14,14 +13,11 @@ Examples:
   python -m discovery collect --step fetch --limit 20   # try 20 repositories first
   python -m discovery collect                         # everything; stop with Ctrl+C, rerun to resume
   python -m discovery preprocess
-  python -m discovery index                           # all five methods (semantic downloads its model once)
-  python -m discovery index --no-semantic             # Boolean, TF-IDF and BM25 only, in seconds
-  python -m discovery search "inventory nestjs postgresql" --method hybrid
 """
 
 import argparse
 
-COMMANDS = ("collect", "preprocess", "technologies", "index", "search", "pool", "evaluate")
+COMMANDS = ("collect", "preprocess", "index", "search", "pool", "evaluate")
 
 
 def main(argv=None) -> None:
@@ -29,9 +25,7 @@ def main(argv=None) -> None:
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=COMMANDS)
     parser.add_argument("query", nargs="?", help="query text (search only)")
-    parser.add_argument("--method", default=None, help="search: boolean | tfidf | bm25 | semantic | hybrid")
-    parser.add_argument("--k", type=int, default=10, help="search: results to show")
-    parser.add_argument("--no-semantic", action="store_true", help="index: skip the semantic model (and hybrid)")
+    parser.add_argument("--method", default="bm25")
     parser.add_argument("--config", default="config/config.yaml")
     parser.add_argument("--step", choices=("list", "sample", "fetch", "all"), default="all", help="collect only")
     parser.add_argument("--limit", type=int, default=None, help="collect: fetch at most this many repositories")
@@ -53,37 +47,5 @@ def main(argv=None) -> None:
         corpus, log = build_corpus(PATHS["raw"], PATHS["processed"] / "corpus.parquet", cfg)
         print(log.to_string(index=False))
         print(f"\nwrote {PATHS['processed'] / 'corpus.parquet'}: {len(corpus):,} repositories")
-        return
-    if args.command == "technologies":
-        import pandas as pd
-
-        from discovery.preprocess.technologies import find_technologies
-        path = PATHS["processed"] / "corpus.parquet"
-        corpus = pd.read_parquet(path)
-        corpus["technologies"] = find_technologies(corpus)
-        corpus.to_parquet(path, index=False)
-        n = int((corpus["technologies"].map(len) > 0).sum())
-        print(f"wrote {path}: technologies for {n:,} of {len(corpus):,} repositories")
-        return
-    if args.command == "index":
-        import pandas as pd
-
-        from discovery.search import SearchEngine
-        corpus = pd.read_parquet(PATHS["processed"] / "corpus.parquet")
-        engine = SearchEngine.build(corpus, cfg["ranking"], semantic=not args.no_semantic)
-        out = engine.save(PATHS["index"])
-        print(f"saved {', '.join(engine.available)} for {len(engine.ids):,} repositories to {out}")
-        return
-    if args.command == "search":
-        if not args.query:
-            raise SystemExit('usage: python -m discovery search "your query" [--method hybrid]')
-        from discovery.search import SearchEngine
-        engine = SearchEngine.load(PATHS["index"], cfg["ranking"])
-        method = args.method or cfg["ranking"]["default_method"]
-        if method not in engine.available:
-            method = "bm25"
-        print(f"# {args.query}   ({method})")
-        for i, m in enumerate(engine.search(args.query, method, args.k), 1):
-            print(f"{i:3}  {m.score:8.4f}  {m.doc_id:50.50}  {', '.join(m.terms)}")
         return
     raise SystemExit(f"'{args.command}' is not implemented yet.")

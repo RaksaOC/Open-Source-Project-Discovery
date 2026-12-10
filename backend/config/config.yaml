@@ -78,17 +78,10 @@ preprocessing:
                     http, https, www, com, md, etc, also, via, see, get, make, need, want]
 
 ranking:
-  # V1 settings: the best of each method's notebook (07–10.2), on the 5 development queries with
-  # silver labels. Re-check them when the real development labels exist (Phase 13).
-  default_method: hybrid        # boolean | tfidf | bm25 | semantic | hybrid (bm25 if semantic isn't built)
-  boolean: {operator: and_or}   # AND first, then OR ranked by words matched
-  tfidf: {sublinear_tf: false}  # raw tf, smooth idf, cosine
-  bm25: {k1: 1.5, b: 0.75}      # the k1 x b grid liked 2.0 / 0.9; kept the defaults until real labels
-  semantic:
-    model: sentence-transformers/all-MiniLM-L6-v2
-    max_chars: 1000             # name + description + topics + the first 1,000 README characters
-    readme_chunks: 1
-  hybrid: {mode: weighted, alpha: 0.4, depth: 50, c: 60}   # 0.4 x BM25 + 0.6 x semantic, top 50 of each
+  default_method: bm25          # boolean | tfidf | bm25 | embedding | hybrid
+  bm25: {k1: 1.5, b: 0.75}      # TBD: tune on the evaluation queries
+  embedding_model: sentence-transformers/all-MiniLM-L6-v2   # TBD
+  hybrid_alpha: 0.5             # weight of BM25 vs embeddings, TBD
 
 popularity:
   # final score = relevance_weight * relevance + (1 - relevance_weight) * popularity
