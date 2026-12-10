@@ -33,6 +33,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from discovery.config import PATHS, load_config
@@ -67,6 +68,11 @@ def ranking_settings() -> dict:
 
 
 # ---- building -------------------------------------------------------------------------------------
+def _build_semantic(corpus: pd.DataFrame, s: dict) -> SearchMethod:
+    from discovery.rank.embeddings import EmbeddingRanker
+    return EmbeddingRanker(s["model"], max_chars=s["max_chars"], readme_chunks=s["readme_chunks"]).fit(corpus)
+
+
 class SearchEngine:
     def __init__(self, methods: dict[str, SearchMethod], ids: list[str], manifest: dict,
                  errors: dict[str, str] | None = None):
@@ -87,6 +93,8 @@ class SearchEngine:
             "bm25": lambda: BM25Ranker(**s["bm25"]).fit(corpus),
             # boolean, tfidf, semantic: add your maker here (see the module docstring)
         }
+        if semantic:
+            makers["semantic"] = lambda: _build_semantic(corpus, s["semantic"])
         methods, seconds = {}, {}
         for name, make in makers.items():
             t0 = time.perf_counter()
@@ -96,7 +104,8 @@ class SearchEngine:
         manifest = {"format": FORMAT, "built_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                     "corpus_rows": len(ids), "methods": {m: methods[m].params() for m in methods},
                     "build_seconds": seconds}
-        return cls(methods, ids, manifest)
+        errors = {} if semantic else {m: "skipped at build time (--no-semantic)" for m in ("semantic", "hybrid")}
+        return cls(methods, ids, manifest, errors)
 
     def save(self, index_dir: str | Path | None = None) -> Path:
         out = Path(index_dir or PATHS["index"])
@@ -105,6 +114,13 @@ class SearchEngine:
         for name in LEXICAL:
             with open(out / f"{name}.pkl", "wb") as f:
                 pickle.dump(self.methods[name], f, protocol=pickle.HIGHEST_PROTOCOL)
+        sem = self.methods.get("semantic")
+        if sem is not None:
+            import faiss
+            faiss.write_index(sem._index, str(out / "semantic.faiss"))
+            np.savez(out / "semantic.npz", owners=sem._owners)
+        for stale in ([] if sem is not None else ["semantic.faiss", "semantic.npz"]):
+            (out / stale).unlink(missing_ok=True)
         (out / "manifest.json").write_text(json.dumps(self.manifest, indent=2))   # last: marks the index complete
         return out
 
@@ -126,7 +142,32 @@ class SearchEngine:
         for name in LEXICAL:
             with open(src / f"{name}.pkl", "rb") as f:
                 methods[name] = pickle.load(f)
-        return cls(methods, ids, manifest)
+        errors: dict[str, str] = {}
+        if not semantic:
+            errors = {m: "turned off" for m in ("semantic", "hybrid")}
+        elif not (src / "semantic.faiss").exists():
+            errors = {m: "not built: run `python -m discovery index` with the semantic model" for m in ("semantic", "hybrid")}
+        else:
+            try:
+                methods["semantic"] = cls._load_semantic(src, ids, manifest["methods"]["semantic"])
+            except (OSError, ImportError, ValueError, RuntimeError, KeyError) as e:   # model not cached, no faiss…: lexical still works
+                errors = {m: f"semantic index didn't load: {e}" for m in ("semantic", "hybrid")}
+        return cls(methods, ids, manifest, errors)
+
+    @staticmethod
+    def _load_semantic(src: Path, ids: list[str], p: dict) -> SearchMethod:
+        """EmbeddingRanker without re-embedding: its FAISS index and owners from disk, the model by name.
+        local_files_only: a restart never downloads anything; `discovery index` is the step that may."""
+        import faiss
+        from sentence_transformers import SentenceTransformer
+
+        from discovery.rank.embeddings import EmbeddingRanker
+        r = EmbeddingRanker(p["model"], max_chars=p["max_chars_per_chunk"], readme_chunks=p["readme_chunks"])
+        r._model = SentenceTransformer(p["model"], local_files_only=True)
+        r._index = faiss.read_index(str(src / "semantic.faiss"))
+        r._owners = np.load(src / "semantic.npz")["owners"]
+        r._ids = list(ids)
+        return r
 
     # search ---------------------------------------------------------------------------------------
     @property
