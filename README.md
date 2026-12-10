@@ -48,9 +48,6 @@ open-source-IR/
 │   └── Dockerfile
 ├── frontend/                     Next.js: onboarding tour now, search page next
 │   └── Dockerfile
-├── docs/
-│   ├── proposal.md               full project proposal (draft)
-│   └── architecture.md           pipeline and module ownership
 └── docker-compose.yml            backend + frontend, one command
 ```
 
