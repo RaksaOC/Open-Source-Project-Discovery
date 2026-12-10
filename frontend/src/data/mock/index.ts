@@ -1,15 +1,14 @@
-/* "Preview data" source: a fake search that shows how the app looks and behaves.
+/* "Preview data" source (Services, src/services/ports.ts): a fake search that shows how the app looks and behaves.
    It does no real ranking. It picks some sample repositories and gives them random scores,
    seeded by the query and method, so the same search always shows the same results and
    switching method reshuffles them. (The earlier BM25/TF-IDF mock engine is archived in
    IR/archive-mock-search-engine.) */
 
-import type { Method } from "@/lib/api/types";
 import { SAMPLE_REPOS, RELATED, type SampleRepo } from "@/content/sampleRepos";
-import { METHOD_INFO, techLabel } from "@/lib/search/labels";
+import { METHOD_INFO, METHOD_ORDER, techLabel, type BrowseQuery, type BrowseView, type Facet, type Method, type RelatedRepo, type ResultView, type SearchView } from "@/domain/search";
 import { stemWord } from "@/lib/search/text";
-import type { RelatedRepo, ResultView, SearchView } from "@/lib/search/types";
 import { mulberry32 } from "@/lib/prng";
+import type { Services } from "@/services/ports";
 
 export const SAMPLE_SIZE = SAMPLE_REPOS.length;
 const METHODS = Object.keys(METHOD_INFO) as Method[];
@@ -62,9 +61,6 @@ function toView(r: SampleRepo, extra: Partial<ResultView> = {}): ResultView {
     stars: r.stars,
     forks: r.forks,
     score: 0,
-    relevance: 0,
-    popularity: 0,
-    matched: {},
     language: r.language,
     updated: r.updated,
     license: r.license,
@@ -79,7 +75,7 @@ function toView(r: SampleRepo, extra: Partial<ResultView> = {}): ResultView {
   };
 }
 
-export function fakeSearch(query: string, method: Method): Promise<SearchView> {
+function fakeSearch(query: string, method: Method): Promise<SearchView> {
   const parsed = parse(query);
   const rand = mulberry32(hash(`${query.toLowerCase()}|${method}`));
   const scoreRand = mulberry32(hash(query.toLowerCase()));
@@ -102,9 +98,6 @@ export function fakeSearch(query: string, method: Method): Promise<SearchView> {
       const techHit = r.technologies.filter((t) => parsed.technologies.includes(t));
       return toView(r, {
         score: s,
-        relevance: s,
-        popularity: Math.min(1, Math.log10(r.stars + 1) / 4),
-        matched: { technologies: techHit },
         reasons: [
           { label: "Text", text: parsed.functionality ? `README and description mention “${parsed.functionality.split(" ")[0]}”` : "Description matches your query" },
           ...(parsed.technologies.length ? [{ label: "Tech", text: techHit.length ? techHit.map(techLabel).join(", ") : "None of the requested technologies" }] : []),
@@ -139,7 +132,39 @@ export function fakeSearch(query: string, method: Method): Promise<SearchView> {
 }
 
 /** A sample repository outside the current results (opened from "Related projects"). */
-export function previewRepo(name: string): ResultView | undefined {
+function previewRepo(name: string): ResultView | undefined {
   const r = SAMPLE_REPOS.find((x) => x.full_name === name);
   return r && toView(r);
+}
+
+const facet = (values: string[]): Facet => {
+  const m = new Map<string, number>();
+  values.forEach((v) => m.set(v, (m.get(v) ?? 0) + 1));
+  return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+};
+
+/** The sample repositories with no query, filtered like the real /api/repos (most stars first). */
+function previewBrowse(q: BrowseQuery): Promise<BrowseView> {
+  const rows = [...SAMPLE_REPOS].filter((r) => r.stars >= q.minStars).sort((a, b) => b.stars - a.stars);
+  const hasTechs = rows.filter((r) => q.techs.every((t) => r.technologies.includes(t)));
+  const hits = hasTechs.filter((r) => !q.langs.length || (r.language && q.langs.includes(r.language)));
+  const view: BrowseView = {
+    source: "preview",
+    total: hits.length,
+    items: hits.slice(q.offset, q.offset + q.limit).map((r) => toView(r)),
+    facets: { techs: facet(hits.flatMap((r) => r.technologies)), langs: facet(hasTechs.flatMap((r) => (r.language ? [r.language] : []))) },
+  };
+  return new Promise((resolve) => setTimeout(() => resolve(view), 250));
+}
+
+export function createMockServices(): Services {
+  return {
+    source: "preview",
+    search: { search: (q, method) => fakeSearch(q, method), repo: previewRepo },
+    browse: { browse: previewBrowse },
+    methods: { list: async () => METHOD_ORDER.map((id) => ({ id, available: true, reason: null })) },
+    health: {
+      check: async () => ({ ok: true, indexReady: true, methods: METHOD_ORDER, defaultMethod: "hybrid", corpusSize: SAMPLE_SIZE, builtAt: null, errors: {} }),
+    },
+  };
 }
