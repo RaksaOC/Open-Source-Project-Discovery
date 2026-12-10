@@ -1,14 +1,14 @@
 "use client";
 
 import { cx } from "@/lib/cx";
-import { useHealth } from "@/lib/useHealth";
+import { useHealth } from "@/hooks/useHealth";
 import styles from "./ApiStatus.module.css";
 
 export function ApiStatus() {
   const health = useHealth();
   const label =
     health.state === "online"
-      ? `API online · ${health.data.index_ready ? "index ready" : "index not built"}`
+      ? `API online · ${health.data.indexReady ? `${health.data.corpusSize.toLocaleString()} repos indexed` : "index not built"}`
       : health.state === "offline"
         ? "API offline"
         : "Checking API…";
