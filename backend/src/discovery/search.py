@@ -67,6 +67,11 @@ def ranking_settings() -> dict:
 
 
 # ---- building -------------------------------------------------------------------------------------
+def _build_semantic(corpus: pd.DataFrame, s: dict) -> SearchMethod:
+    from discovery.rank.embeddings import EmbeddingRanker
+    return EmbeddingRanker(s["model"], max_chars=s["max_chars"], readme_chunks=s["readme_chunks"]).fit(corpus)
+
+
 class SearchEngine:
     def __init__(self, methods: dict[str, SearchMethod], ids: list[str], manifest: dict,
                  errors: dict[str, str] | None = None):
@@ -87,6 +92,8 @@ class SearchEngine:
             "bm25": lambda: BM25Ranker(**s["bm25"]).fit(corpus),
             # boolean, tfidf, semantic: add your maker here (see the module docstring)
         }
+        if semantic:
+            makers["semantic"] = lambda: _build_semantic(corpus, s["semantic"])
         methods, seconds = {}, {}
         for name, make in makers.items():
             t0 = time.perf_counter()
@@ -96,7 +103,8 @@ class SearchEngine:
         manifest = {"format": FORMAT, "built_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                     "corpus_rows": len(ids), "methods": {m: methods[m].params() for m in methods},
                     "build_seconds": seconds}
-        return cls(methods, ids, manifest)
+        errors = {} if semantic else {m: "skipped at build time (--no-semantic)" for m in ("semantic", "hybrid")}
+        return cls(methods, ids, manifest, errors)
 
     def save(self, index_dir: str | Path | None = None) -> Path:
         out = Path(index_dir or PATHS["index"])
