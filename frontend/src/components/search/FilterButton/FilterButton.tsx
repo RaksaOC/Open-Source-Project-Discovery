@@ -4,7 +4,7 @@ import { cx } from "@/lib/cx";
 import styles from "./FilterButton.module.css";
 
 /** Opens the filter sheet on small screens (hidden on desktop, where the sidebar shows). Badge = active filters. */
-export function FilterButton({ count, onClick }: { count: number; onClick: () => void }) {
+export function FilterButton({ count, onClick, label = "Filter & sort" }: { count: number; onClick: () => void; label?: string }) {
   return (
     <button className={cx(styles.button, count > 0 && styles.buttonOn)} onClick={onClick} aria-haspopup="dialog">
       <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
@@ -13,7 +13,7 @@ export function FilterButton({ count, onClick }: { count: number; onClick: () =>
         <circle cx="7.5" cy="10" r="1.8" fill="none" stroke="currentColor" strokeWidth="1.6" />
         <circle cx="11.5" cy="15" r="1.8" fill="none" stroke="currentColor" strokeWidth="1.6" />
       </svg>
-      Filter &amp; sort
+      {label}
       {count > 0 && <span className={styles.badge}>{count}</span>}
     </button>
   );
