@@ -2,16 +2,19 @@
 
 import { useState } from "react";
 import { Onboarding } from "@/components/onboarding/Onboarding";
-import { SAMPLE_SIZE } from "@/lib/preview/fakeSearch";
-import type { DataSource } from "@/lib/search/types";
-import { useHealth, type Health } from "@/lib/useHealth";
+import { SAMPLE_REPOS } from "@/content/sampleRepos";
+
+const SAMPLE_SIZE = SAMPLE_REPOS.length;
+import type { DataSource } from "@/domain/search";
+import { useHealth, type Health } from "@/hooks/useHealth";
 import { Select, type SelectOption } from "../Select";
 import styles from "./SiteFooter.module.css";
 
 function liveNote(h: Health) {
   if (h.state === "checking") return "Checking the API…";
   if (h.state === "offline") return "Offline: start the backend (port 8100)";
-  return h.data.index_ready ? "Online · index ready" : "Online · index not built yet";
+  if (!h.data.indexReady) return "Online · index not built yet (python -m discovery index)";
+  return `Online · ${h.data.corpusSize.toLocaleString()} repositories · ${h.data.methods.length} of 5 methods`;
 }
 
 /** Footer on the search page: "How it works" (opens the tour as a dialog) and the data-source switch. */

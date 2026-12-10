@@ -20,10 +20,12 @@ interface SearchBoxProps {
   value: string;
   onChange: (v: string) => void;
   onSubmit: (q: string) => void;
+  /** After the × empties the box (the results page uses it to show the whole corpus). */
+  onClear?: () => void;
   size?: "md" | "lg";
 }
 
-export function SearchBox({ value, onChange, onSubmit, size = "md" }: SearchBoxProps) {
+export function SearchBox({ value, onChange, onSubmit, onClear, size = "md" }: SearchBoxProps) {
   const large = size === "lg";
   const typed = useTypewriter(TYPED, large && !value);
 
@@ -59,7 +61,7 @@ export function SearchBox({ value, onChange, onSubmit, size = "md" }: SearchBoxP
         autoFocus={large}
       />
       {value && (
-        <button type="button" className={styles.clear} onClick={() => (onChange(""), document.getElementById("q")?.focus())} aria-label="Clear">
+        <button type="button" className={styles.clear} onClick={() => (onChange(""), onClear?.(), document.getElementById("q")?.focus())} aria-label="Clear">
           ×
         </button>
       )}

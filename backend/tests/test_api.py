@@ -1,19 +1,138 @@
+"""The API end to end on a tiny corpus: the real method classes, built in memory, served through the real routes.
+Only BM25 is wired in so far; the other four are reported as unavailable. When you wire in a method, add it to
+the lists below (the health methods, the parametrized search and the round trip)."""
+import pandas as pd
+import pytest
 from fastapi.testclient import TestClient
 
-from discovery.api.app import create_app
+from app.domain import pick_default, snippet
+from app.repositories import RepoRepository
+from app.settings import Settings
+from discovery.search import SearchEngine
+from main import create_app
 
-client = TestClient(create_app())
+ROWS = [
+    ("acme/stockroom", "Inventory management for small shops", ("inventory management system with nestjs and postgresql. "
+     "Track stock across warehouses and print reports."), ["inventory", "nestjs"], 40),
+    ("acme/pos", "Point of sale app", "A simple point of sale app built with react and express for a small shop.", ["pos"], 12),
+    ("acme/school", "School management in Laravel", "Manage students, attendance and grades with laravel.", [], 7),
+    ("acme/chat", "Chat app", "Real-time chat application using flutter and firebase for mobile phones.", ["flutter"], 3),
+]
+
+TECH = {"acme/stockroom": ["nestjs", "postgresql"], "acme/pos": ["react", "express"], "acme/school": ["laravel"],
+        "acme/chat": ["flutter"]}
+LANG = {"acme/school": "PHP", "acme/chat": "not specified"}
 
 
-def test_health():
-    res = client.get("/api/health")
-    assert res.status_code == 200
-    assert res.json()["status"] == "ok"
+@pytest.fixture(scope="module")
+def corpus(tmp_path_factory):
+    df = pd.DataFrame([{
+        "full_name": n, "url": f"https://github.com/{n}", "name": n.split("/")[1], "description": d, "readme": r,
+        "topics": t, "language": LANG.get(n, "TypeScript"), "technologies": TECH[n], "complexity": "not specified",
+        "license": "MIT", "stars": s, "forks": 1, "pushed_at": "2026-01-01T00:00:00Z"} for n, d, r, t, s in ROWS])
+    path = tmp_path_factory.mktemp("data") / "corpus.parquet"
+    df.to_parquet(path)
+    return df, path
 
 
-def test_methods():
-    assert client.get("/api/methods").json()["default"] == "bm25"
+@pytest.fixture(scope="module")
+def client(corpus, tmp_path_factory):
+    df, path = corpus
+    index = tmp_path_factory.mktemp("index")
+    SearchEngine.build(df, semantic=False, log=lambda _: None).save(index)
+    app = create_app(Settings(index_dir=index, corpus_path=path, semantic=False))
+    with TestClient(app) as c:
+        yield c
 
 
-def test_search_is_501_until_built():
-    assert client.get("/api/search", params={"q": "inventory nestjs"}).status_code == 501
+def test_health_reports_what_is_loaded(client):
+    h = client.get("/api/health").json()
+    assert h["ok"] and h["index_ready"] and h["corpus_size"] == 4
+    assert h["methods"] == ["bm25"]                 # add "boolean", "tfidf"... here as they are wired in
+    assert h["default_method"] == "bm25"            # hybrid preferred, not built -> BM25
+    assert "hybrid" in h["errors"]
+
+
+def test_methods_list_every_method_with_its_state(client):
+    ms = {m["id"]: m for m in client.get("/api/methods").json()}
+    assert list(ms) == ["hybrid", "bm25", "semantic", "tfidf", "boolean"]
+    assert ms["bm25"]["available"] and ms["bm25"]["settings"]["k1"] == 1.5
+    assert not ms["hybrid"]["available"] and ms["hybrid"]["reason"]
+
+
+@pytest.mark.parametrize("method", ["bm25"])   # add "boolean", "tfidf" as they are wired in
+def test_search_finds_the_inventory_repo(client, method):
+    r = client.get("/api/search", params={"q": "inventory nestjs postgresql", "method": method}).json()
+    assert r["method"] == method and r["terms"] == ["inventory", "nestjs", "postgresql"]
+    top = r["results"][0]
+    assert top["full_name"] == "acme/stockroom" and top["rank"] == 1
+    assert top["matched"] == ["inventory", "nestjs", "postgresql"]
+    assert "inventory" in top["snippet"].lower() and top["stars"] == 40
+
+
+def test_search_uses_the_default_method(client):
+    assert client.get("/api/search", params={"q": "point of sale react"}).json()["method"] == "bm25"
+
+
+def test_unavailable_method_is_503(client):
+    res = client.get("/api/search", params={"q": "chat flutter", "method": "hybrid"})
+    assert res.status_code == 503 and "Hybrid" in res.json()["detail"]
+
+
+def test_stop_word_query_is_422(client):
+    assert client.get("/api/search", params={"q": "the and of"}).status_code == 422
+
+
+def test_bad_method_and_k_are_422(client):
+    assert client.get("/api/search", params={"q": "chat", "method": "magic"}).status_code == 422
+    assert client.get("/api/search", params={"q": "chat", "k": 500}).status_code == 422
+
+
+def test_missing_index_still_starts(corpus, tmp_path):
+    app = create_app(Settings(index_dir=tmp_path, corpus_path=corpus[1], semantic=False))
+    with TestClient(app) as c:
+        h = c.get("/api/health").json()
+        assert not h["ok"] and "index" in h["errors"]
+        assert c.get("/api/search", params={"q": "chat"}).status_code == 503
+
+
+def test_engine_round_trip_keeps_the_ranking(corpus, tmp_path):
+    df, _ = corpus
+    built = SearchEngine.build(df, semantic=False, log=lambda _: None)
+    loaded = SearchEngine.load(built.save(tmp_path), semantic=False)
+    for m in ("bm25",):                              # add the other methods as they are wired in
+        assert built.search("school laravel", m, 4) == loaded.search("school laravel", m, 4)
+
+
+def test_domain_rules():
+    assert pick_default("hybrid", ["bm25", "hybrid"]) == "hybrid"
+    assert pick_default("hybrid", ["tfidf", "bm25"]) == "bm25"
+    assert pick_default("hybrid", []) is None
+    text = "Welcome to this project, it is great. It tracks inventory for warehouses and shops."
+    assert snippet(text, ["inventory"]).startswith("It tracks inventory")
+    assert snippet("", ["x"]) == ""
+
+
+def test_repository_skips_unknown_ids(corpus):
+    repos = RepoRepository(corpus[1])
+    assert list(repos.get_many(["acme/pos", "nobody/else"])) == ["acme/pos"]
+
+
+def test_browse_lists_the_corpus_by_stars(client):
+    r = client.get("/api/repos").json()
+    assert r["total"] == 4 and [x["full_name"] for x in r["items"]] == ["acme/stockroom", "acme/pos", "acme/school", "acme/chat"]
+    assert "score" not in r["items"][0]
+    assert dict(r["technologies"])["nestjs"] == 1
+    assert dict(r["languages"]) == {"TypeScript": 2, "PHP": 1}       # "not specified" is not a language
+
+
+def test_browse_filters_and_pages(client):
+    r = client.get("/api/repos", params={"tech": ["react", "express"]}).json()
+    assert [x["full_name"] for x in r["items"]] == ["acme/pos"]
+    r = client.get("/api/repos", params={"lang": ["PHP", "TypeScript"], "min_stars": 10}).json()
+    assert [x["full_name"] for x in r["items"]] == ["acme/stockroom", "acme/pos"]
+    r = client.get("/api/repos", params={"offset": 1, "limit": 2}).json()
+    assert r["total"] == 4 and [x["full_name"] for x in r["items"]] == ["acme/pos", "acme/school"]
+    r = client.get("/api/repos", params={"tech": "django"}).json()
+    assert r["total"] == 0 and dict(r["technologies"]) == {"django": 0}   # a chosen filter stays visible
+    assert client.get("/api/repos", params={"limit": 0}).status_code == 422

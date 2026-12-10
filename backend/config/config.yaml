@@ -78,8 +78,8 @@ preprocessing:
                     http, https, www, com, md, etc, also, via, see, get, make, need, want]
 
 ranking:
-  default_method: bm25          # boolean | tfidf | bm25 | embedding | hybrid
-  bm25: {k1: 1.5, b: 0.75}      # TBD: tune on the evaluation queries
+  default_method: bm25          # boolean | tfidf | bm25 | semantic | hybrid (the UI default; BM25 until others are wired in)
+  bm25: {k1: 1.5, b: 0.75}      # the k1 x b grid liked 2.0 / 0.9; kept the defaults until real labels
   embedding_model: sentence-transformers/all-MiniLM-L6-v2   # TBD
   hybrid_alpha: 0.5             # weight of BM25 vs embeddings, TBD
 

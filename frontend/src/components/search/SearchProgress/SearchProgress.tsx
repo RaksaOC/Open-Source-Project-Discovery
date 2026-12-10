@@ -2,11 +2,13 @@
 
 import { motion } from "motion/react";
 import { useEffect, useState } from "react";
-import type { Method } from "@/lib/api/types";
+import type { Method } from "@/domain/search";
 import { cx } from "@/lib/cx";
-import { SAMPLE_SIZE } from "@/lib/preview/fakeSearch";
-import { METHOD_INFO } from "@/lib/search/labels";
-import type { DataSource } from "@/lib/search/types";
+import { SAMPLE_REPOS } from "@/content/sampleRepos";
+
+const SAMPLE_SIZE = SAMPLE_REPOS.length;
+import { METHOD_INFO } from "@/domain/search";
+import type { DataSource } from "@/domain/search";
 import styles from "./SearchProgress.module.css";
 
 /** Shown while a new search runs: pipeline steps tick off over shimmering placeholder cards. */
