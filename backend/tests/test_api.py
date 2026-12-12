@@ -48,7 +48,7 @@ def client(corpus, tmp_path_factory):
 def test_health_reports_what_is_loaded(client):
     h = client.get("/api/health").json()
     assert h["ok"] and h["index_ready"] and h["corpus_size"] == 4
-    assert h["methods"] == ["bm25"]                 # add "boolean", "tfidf"... here as they are wired in
+    assert h["methods"] == ["boolean", "bm25"]      # add "boolean", "tfidf"... here as they are wired in
     assert h["default_method"] == "bm25"            # hybrid preferred, not built -> BM25
     assert "hybrid" in h["errors"]
 
@@ -60,7 +60,7 @@ def test_methods_list_every_method_with_its_state(client):
     assert not ms["hybrid"]["available"] and ms["hybrid"]["reason"]
 
 
-@pytest.mark.parametrize("method", ["bm25"])   # add "boolean", "tfidf" as they are wired in
+@pytest.mark.parametrize("method", ["boolean", "bm25"])   # add "boolean", "tfidf" as they are wired in
 def test_search_finds_the_inventory_repo(client, method):
     r = client.get("/api/search", params={"q": "inventory nestjs postgresql", "method": method}).json()
     assert r["method"] == method and r["terms"] == ["inventory", "nestjs", "postgresql"]
@@ -100,7 +100,7 @@ def test_engine_round_trip_keeps_the_ranking(corpus, tmp_path):
     df, _ = corpus
     built = SearchEngine.build(df, semantic=False, log=lambda _: None)
     loaded = SearchEngine.load(built.save(tmp_path), semantic=False)
-    for m in ("bm25",):                              # add the other methods as they are wired in
+    for m in ("boolean", "bm25"):                    # add the other methods as they are wired in
         assert built.search("school laravel", m, 4) == loaded.search("school laravel", m, 4)
 
 
