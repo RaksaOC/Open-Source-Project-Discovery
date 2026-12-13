@@ -73,6 +73,12 @@ def _build_semantic(corpus: pd.DataFrame, s: dict) -> SearchMethod:
     return EmbeddingRanker(s["model"], max_chars=s["max_chars"], readme_chunks=s["readme_chunks"]).fit(corpus)
 
 
+def _hybrid(bm25: SearchMethod, semantic: SearchMethod, ids: list[str], s: dict) -> SearchMethod:
+    from discovery.rank.hybrid import HybridRanker
+    h = HybridRanker(bm25, semantic, mode=s["mode"], alpha=s["alpha"], c=s["c"], depth=s["depth"])
+    return h.fit(pd.DataFrame({"full_name": ids}), refit=False)       # components are already fitted
+
+
 class SearchEngine:
     def __init__(self, methods: dict[str, SearchMethod], ids: list[str], manifest: dict,
                  errors: dict[str, str] | None = None):
@@ -103,6 +109,8 @@ class SearchEngine:
             methods[name] = make()
             seconds[name] = round(time.perf_counter() - t0, 1)
             log(f"{name:9} built in {seconds[name]:.1f} s")
+        if "semantic" in methods:
+            methods["hybrid"] = _hybrid(methods["bm25"], methods["semantic"], ids, s["hybrid"])
         manifest = {"format": FORMAT, "built_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                     "corpus_rows": len(ids), "methods": {m: methods[m].params() for m in methods},
                     "build_seconds": seconds}
@@ -145,6 +153,7 @@ class SearchEngine:
             with open(src / f"{name}.pkl", "rb") as f:
                 methods[name] = pickle.load(f)
         errors: dict[str, str] = {}
+        s = settings or ranking_settings()
         if not semantic:
             errors = {m: "turned off" for m in ("semantic", "hybrid")}
         elif not (src / "semantic.faiss").exists():
@@ -152,6 +161,7 @@ class SearchEngine:
         else:
             try:
                 methods["semantic"] = cls._load_semantic(src, ids, manifest["methods"]["semantic"])
+                methods["hybrid"] = _hybrid(methods["bm25"], methods["semantic"], ids, s["hybrid"])
             except (OSError, ImportError, ValueError, RuntimeError, KeyError) as e:   # model not cached, no faiss…: lexical still works
                 errors = {m: f"semantic index didn't load: {e}" for m in ("semantic", "hybrid")}
         return cls(methods, ids, manifest, errors)
