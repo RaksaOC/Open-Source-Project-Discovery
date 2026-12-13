@@ -189,9 +189,24 @@ class SearchEngine:
     def search(self, query: str, method: str = "bm25", k: int = 10) -> list[Match]:
         if method not in self.methods:
             raise MethodUnavailable(self.errors.get(method, f"unknown method {method!r}"))
-        hits = self.methods[method].search(query, k)
+        if method == "hybrid":
+            hits, ranks = self._hybrid_hits(query, k)
+        else:
+            hits, ranks = self.methods[method].search(query, k), None
         terms = list(dict.fromkeys(tokenize(query)))
-        return [Match(h["doc_id"], float(h["score"]), self.matched_terms(terms, h["doc_id"])) for h in hits]
+        return [Match(h["doc_id"], float(h["score"]), self.matched_terms(terms, h["doc_id"]),
+                      ranks[h["doc_id"]] if ranks else {}) for h in hits]
+
+    def _hybrid_hits(self, query: str, k: int):
+        """HybridRanker.search, keeping each component's list so the UI can say where a result came from."""
+        h = self.methods["hybrid"]
+        lists = h.lists(query)
+        fused = h.fuse(lists)
+        end = len(self.ids)
+        best = sorted(fused, key=lambda d: (-fused[d], self._row.get(d, end), d))[:k]   # same order as HybridRanker
+        pos = [{x["doc_id"]: i + 1 for i, x in enumerate(lst)} for lst in lists]
+        ranks = {d: {"bm25": pos[0].get(d), "semantic": pos[1].get(d)} for d in best}
+        return [{"doc_id": d, "score": float(fused[d])} for d in best], ranks
 
     def matched_terms(self, terms: list[str], doc_id: str) -> list[str]:
         """Query words (after tokenize) that the repository contains. Uses the Boolean index's postings once
