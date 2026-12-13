@@ -73,6 +73,12 @@ def _build_semantic(corpus: pd.DataFrame, s: dict) -> SearchMethod:
     return EmbeddingRanker(s["model"], max_chars=s["max_chars"], readme_chunks=s["readme_chunks"]).fit(corpus)
 
 
+def _hybrid(bm25: SearchMethod, semantic: SearchMethod, ids: list[str], s: dict) -> SearchMethod:
+    from discovery.rank.hybrid import HybridRanker
+    h = HybridRanker(bm25, semantic, mode=s["mode"], alpha=s["alpha"], c=s["c"], depth=s["depth"])
+    return h.fit(pd.DataFrame({"full_name": ids}), refit=False)       # components are already fitted
+
+
 class SearchEngine:
     def __init__(self, methods: dict[str, SearchMethod], ids: list[str], manifest: dict,
                  errors: dict[str, str] | None = None):
@@ -103,6 +109,8 @@ class SearchEngine:
             methods[name] = make()
             seconds[name] = round(time.perf_counter() - t0, 1)
             log(f"{name:9} built in {seconds[name]:.1f} s")
+        if "semantic" in methods:
+            methods["hybrid"] = _hybrid(methods["bm25"], methods["semantic"], ids, s["hybrid"])
         manifest = {"format": FORMAT, "built_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                     "corpus_rows": len(ids), "methods": {m: methods[m].params() for m in methods},
                     "build_seconds": seconds}
@@ -145,6 +153,7 @@ class SearchEngine:
             with open(src / f"{name}.pkl", "rb") as f:
                 methods[name] = pickle.load(f)
         errors: dict[str, str] = {}
+        s = settings or ranking_settings()
         if not semantic:
             errors = {m: "turned off" for m in ("semantic", "hybrid")}
         elif not (src / "semantic.faiss").exists():
@@ -152,6 +161,7 @@ class SearchEngine:
         else:
             try:
                 methods["semantic"] = cls._load_semantic(src, ids, manifest["methods"]["semantic"])
+                methods["hybrid"] = _hybrid(methods["bm25"], methods["semantic"], ids, s["hybrid"])
             except (OSError, ImportError, ValueError, RuntimeError, KeyError) as e:   # model not cached, no faiss…: lexical still works
                 errors = {m: f"semantic index didn't load: {e}" for m in ("semantic", "hybrid")}
         return cls(methods, ids, manifest, errors)
@@ -179,9 +189,24 @@ class SearchEngine:
     def search(self, query: str, method: str = "bm25", k: int = 10) -> list[Match]:
         if method not in self.methods:
             raise MethodUnavailable(self.errors.get(method, f"unknown method {method!r}"))
-        hits = self.methods[method].search(query, k)
+        if method == "hybrid":
+            hits, ranks = self._hybrid_hits(query, k)
+        else:
+            hits, ranks = self.methods[method].search(query, k), None
         terms = list(dict.fromkeys(tokenize(query)))
-        return [Match(h["doc_id"], float(h["score"]), self.matched_terms(terms, h["doc_id"])) for h in hits]
+        return [Match(h["doc_id"], float(h["score"]), self.matched_terms(terms, h["doc_id"]),
+                      ranks[h["doc_id"]] if ranks else {}) for h in hits]
+
+    def _hybrid_hits(self, query: str, k: int):
+        """HybridRanker.search, keeping each component's list so the UI can say where a result came from."""
+        h = self.methods["hybrid"]
+        lists = h.lists(query)
+        fused = h.fuse(lists)
+        end = len(self.ids)
+        best = sorted(fused, key=lambda d: (-fused[d], self._row.get(d, end), d))[:k]   # same order as HybridRanker
+        pos = [{x["doc_id"]: i + 1 for i, x in enumerate(lst)} for lst in lists]
+        ranks = {d: {"bm25": pos[0].get(d), "semantic": pos[1].get(d)} for d in best}
+        return [{"doc_id": d, "score": float(fused[d])} for d in best], ranks
 
     def matched_terms(self, terms: list[str], doc_id: str) -> list[str]:
         """Query words (after tokenize) that the repository contains. Uses the Boolean index's postings once
