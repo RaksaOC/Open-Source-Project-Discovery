@@ -41,7 +41,7 @@ from discovery.preprocess.text import tokenize
 from discovery.rank.base import SearchMethod
 
 METHODS = ("boolean", "tfidf", "bm25", "semantic", "hybrid")   # the contract: every id the API and the UI know
-LEXICAL = ("boolean", "bm25")   # saved as one pickle each; add "boolean" and "tfidf" when they are wired in
+LEXICAL = ("boolean", "tfidf", "bm25")
 FORMAT = 1  # bump when the files change shape; load() refuses older indexes
 
 
@@ -93,11 +93,13 @@ class SearchEngine:
         """Fit every wired method on the corpus. `semantic` is for semantic and hybrid (not wired in yet)."""
         from discovery.index.boolean import BooleanSearch
         from discovery.rank.bm25 import BM25Ranker
+        from discovery.rank.tfidf import TfidfRanker
 
         s = settings or ranking_settings()
         ids = corpus["full_name"].tolist()
         makers = {
             "boolean": lambda: BooleanSearch(operator=s["boolean"]["operator"]).fit(corpus),
+            "tfidf": lambda: TfidfRanker(sublinear_tf=s["tfidf"]["sublinear_tf"]).fit(corpus),
             "bm25": lambda: BM25Ranker(**s["bm25"]).fit(corpus),
             # boolean, tfidf, semantic: add your maker here (see the module docstring)
         }
