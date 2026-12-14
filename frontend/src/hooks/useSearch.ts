@@ -17,7 +17,7 @@ export interface SearchError {
 }
 
 export function toSearchError(e: unknown): SearchError {
-  if (e instanceof ServiceError) return { kind: e.kind === "server" ? "failed" : e.kind, message: e.message };
+  if (e instanceof ServiceError) return { kind: e.kind === "server" || e.kind === "conflict" ? "failed" : e.kind, message: e.message };
   return { kind: "failed", message: "Search failed. Try again." };
 }
 

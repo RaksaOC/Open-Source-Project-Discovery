@@ -5,9 +5,10 @@
 
    The footer's "Data source" menu picks one at runtime (remembered per browser). Live is the default. */
 import { createApiServices } from "@/data/api";
+import { createAdminServices } from "@/data/api/admin";
 import { createMockServices } from "@/data/mock";
 import type { DataSource } from "@/domain/search";
-import type { Services } from "./ports";
+import type { AdminServices, Services } from "./ports";
 
 export * from "./ports";
 
@@ -20,3 +21,6 @@ export const servicesFor = (source: DataSource): Services => (source === "live" 
 
 /** The real backend, whatever the current source (health checks, the method list). */
 export const liveServices = live;
+
+/** The admin always talks to the real backend (it runs jobs; there is nothing to preview). */
+export const adminServices: AdminServices = createAdminServices();
