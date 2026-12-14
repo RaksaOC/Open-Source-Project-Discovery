@@ -45,9 +45,7 @@ export function Results({ search, onOpenRepo }: { search: SearchState; onOpenRep
                   <b>{f.shown.length}</b> {f.shown.length === 1 ? "repository" : "repositories"}
                   {f.active > 0 && ` of ${res.results.length}`} <span className={ui.muted}>· {(res.tookMs / 1000).toFixed(3)} s</span>
                 </>
-              ) : error ? (
-                <span className={ui.muted}>No results</span>
-              ) : (
+              ) : error ? null : (
                 <span className={ui.muted}>Searching…</span>
               )}
             </p>

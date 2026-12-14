@@ -41,13 +41,9 @@ function writeUrl(q: string, method: Method, replace: boolean, all = false) {
   else history.pushState(null, "", url);
 }
 
+/** Always the live API: the footer's source switch is gone, so an old saved "preview" choice is ignored. */
 function readSource(): DataSource {
-  try {
-    const v = localStorage.getItem(SOURCE_KEY);
-    return v === "live" || v === "preview" ? v : DEFAULT_SOURCE;
-  } catch {
-    return DEFAULT_SOURCE;
-  }
+  return DEFAULT_SOURCE;
 }
 
 /**
