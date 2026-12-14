@@ -39,42 +39,51 @@
   font-size: 1.8rem;
   overflow-wrap: anywhere;
 }
-/* close tab: half-rounded, stuck to the panel's left edge from outside */
+/* close tab: a short rounded tab stuck to the panel's left edge from outside */
 .close {
   position: absolute;
   z-index: 2;
-  top: 22px;
-  left: -46px;
+  top: 24px;
+  left: -38px;
   display: grid;
   place-items: center;
-  width: 46px;
-  height: 46px;
-  padding: 0 0 0 4px;
+  width: 38px;
+  height: 36px;
+  padding: 0 0 0 2px;
   border: 1px solid var(--line);
   border-right: 0;
-  border-radius: 23px 0 0 23px;
+  border-radius: 12px 0 0 12px;
   background: var(--bg);
   color: var(--ink);
-  box-shadow: -8px 0 18px rgba(0, 0, 0, 0.14);
+  box-shadow: -6px 0 14px rgba(0, 0, 0, 0.12);
   cursor: pointer;
   transition: color 0.2s var(--ease), width 0.2s var(--ease), left 0.2s var(--ease);
 }
 .close:hover {
-  left: -52px;
-  width: 52px;
+  left: -42px;
+  width: 42px;
   color: var(--accent-text);
 }
-/* full-width panel on phones: the tab moves inside, on the left edge */
+/* full-width panel on phones: a plain round × in the top-right corner */
 @media (max-width: 620px) {
   .close,
   .close:hover {
-    left: 0;
-    width: 42px;
-    padding: 0 4px 0 0;
+    top: max(12px, env(safe-area-inset-top, 0px));
+    left: auto;
+    right: max(12px, env(safe-area-inset-right, 0px));
+    width: 36px;
+    height: 36px;
+    padding: 0;
     border: 1px solid var(--line);
-    border-left: 0;
-    border-radius: 0 23px 23px 0;
+    border-radius: 50%;
+    background: var(--card);
     box-shadow: none;
+  }
+  .close:active {
+    transform: scale(0.94);
+  }
+  .head {
+    padding: 0 40px; /* keep the title clear of the × */
   }
 }
 .desc {
