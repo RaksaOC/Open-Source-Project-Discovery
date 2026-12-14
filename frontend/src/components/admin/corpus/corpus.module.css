@@ -1,0 +1,297 @@
+.gridWrap {
+  overflow-x: auto;
+  display: grid;
+  gap: 10px;
+  /* room for the selected outline and the hover zoom, which the scroll box would clip at the edges */
+  padding: 6px;
+  margin: -6px;
+}
+.grid {
+  display: grid;
+  gap: 3px;
+  min-width: 640px;
+  align-items: stretch;
+}
+.colHead {
+  font-family: var(--f-label);
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  color: var(--muted);
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  justify-self: center;
+  padding: 4px 0;
+  white-space: nowrap;
+}
+.rowHead {
+  font-size: 0.8rem;
+  color: var(--body);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  align-self: center;
+  padding-right: 6px;
+}
+.cell {
+  height: 30px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  color: var(--ink);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.12s var(--ease);
+}
+.cell:hover {
+  transform: scale(1.02);
+  border-color: var(--ink);
+}
+.thin {
+  border-color: var(--accent);
+  border-style: dashed;
+}
+.paused {
+  background-image: repeating-linear-gradient(135deg, transparent 0 4px, var(--line) 4px 6px) !important;
+  color: var(--muted);
+}
+.on {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.none {
+  border-radius: 5px;
+  background: var(--faint);
+}
+.key {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  vertical-align: -2px;
+  margin: 0 4px 0 10px;
+}
+.key:first-child {
+  margin-left: 0;
+}
+.keyThin {
+  border: 1px dashed var(--accent);
+}
+.keyPaused {
+  background-image: repeating-linear-gradient(135deg, transparent 0 3px, var(--line) 3px 5px);
+  border: 1px solid var(--line);
+}
+.repoName {
+  font-family: var(--f-mono);
+  font-size: 0.82rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+.repoName:hover {
+  text-decoration: underline;
+}
+.desc {
+  color: var(--muted);
+  font-size: 0.78rem;
+  margin-top: 2px;
+  max-width: 460px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Add slice, in its side sheet: the form fills the sheet so the button sits at the bottom */
+.sheetForm {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.section {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 18px;
+  border: 0;
+  border-radius: var(--r-card);
+  background: var(--card);
+}
+.section legend {
+  float: left; /* keeps the legend inside the card instead of on its border */
+  margin-bottom: 2px;
+  padding: 0;
+}
+.fieldName {
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--ink);
+}
+.tall {
+  height: 44px;
+  padding: 0 12px;
+  font-size: 0.95rem;
+}
+.formFoot {
+  margin-top: auto;
+  position: sticky;
+  bottom: -40px; /* the sheet's bottom padding: stays visible when the form scrolls */
+  padding: 14px 0 24px; /* keeps the button off the edge while scrolling... */
+  margin-bottom: -24px; /* ...without moving it when nothing scrolls */
+  background: var(--bg);
+}
+.wide {
+  width: 100%;
+  height: 46px;
+  font-size: 0.95rem;
+}
+.footActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+/* Domains and frameworks sheet */
+.axes {
+  display: grid;
+  gap: 16px;
+}
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.count {
+  margin-left: 6px;
+  color: var(--ink);
+}
+.axisList {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.axisRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--faint);
+}
+.axisRow:first-child {
+  border-top: 0;
+}
+.axisMain {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.axisName {
+  color: var(--ink);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.thinTag {
+  margin-left: 8px;
+  color: var(--accent-text);
+}
+.axisActions {
+  display: flex;
+  gap: 2px;
+  opacity: 0.55;
+  transition: opacity 0.2s;
+}
+.axisRow:hover .axisActions,
+.axisActions:focus-within {
+  opacity: 1;
+}
+.ghostIcon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.ghostIcon:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.ghostIcon.danger:hover {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+.axisDanger {
+  background: var(--bad-soft);
+  margin: 0 -10px;
+  padding: 10px;
+  border-radius: 10px;
+}
+.confirmRow {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+}
+.dangerBtn {
+  background: var(--bad);
+  border-color: var(--bad);
+  color: var(--bg);
+  font-weight: 600;
+}
+.axisEdit {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-top: 2px;
+}
+.search svg {
+  position: absolute;
+  left: 10px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.search input {
+  width: 100%;
+  padding-left: 32px;
+}
+.matchRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--faint);
+}
+.matchRow:first-child {
+  border-top: 0;
+}
+.matchRow > :last-child {
+  flex-shrink: 0;
+}
+.dim {
+  opacity: 0.5;
+}
+
+/* the shared Select, as a full-width form field */
+.selectWide {
+  width: 100%;
+  height: 44px;
+  justify-content: space-between;
+  border-radius: var(--r-in);
+  font-size: 0.95rem;
+}

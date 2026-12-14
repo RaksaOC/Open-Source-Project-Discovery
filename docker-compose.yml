@@ -1,7 +1,28 @@
-# docker compose up --build    →  frontend on :3300, API on :8100 (docs at /docs)
+# docker compose up --build    →  frontend on :3300 (admin at /admin), API on :8100 (docs at /docs)
+# first time, with the V1 corpus and index in backend/data:
+#   docker compose run --rm backend python -m app.admin seed --snapshot
 name: discovery-engine
 
+x-backend-env: &backend-env
+  DATABASE_URL: postgresql://discovery:${POSTGRES_PASSWORD:-discovery}@db:5432/discovery
+
 services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: discovery
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-discovery} # local only: there is no login on the admin yet
+      POSTGRES_DB: discovery
+    ports:
+      - "127.0.0.1:5433:5432" # 5433 on the host, so a local Postgres on 5432 keeps working
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U discovery"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
   backend:
     build: ./backend
     ports:
@@ -9,8 +30,28 @@ services:
     env_file:
       - path: ./backend/.env
         required: false
+    environment: *backend-env
     volumes:
-      - ./backend/data:/app/data # corpus and indexes built by the pipeline
+      - ./backend/data:/app/data # corpus, index versions and snapshots
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  worker: # takes discovery, fetch and build jobs off the queue (GITHUB_TOKEN from backend/.env)
+    build: ./backend
+    command: ["python", "-m", "app.admin", "worker"]
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment: *backend-env
+    volumes:
+      - ./backend/data:/app/data
+    healthcheck:
+      disable: true
+    depends_on:
+      db:
+        condition: service_healthy
     restart: unless-stopped
 
   frontend:
@@ -24,3 +65,6 @@ services:
       backend:
         condition: service_healthy
     restart: unless-stopped
+
+volumes:
+  pgdata:

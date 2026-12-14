@@ -1,42 +1,43 @@
 import type { SearchError } from "@/hooks/useSearch";
 import ui from "@/components/ui/primitives/primitives.module.css";
-import { EMPTY_ART } from "./emptyArt";
-import styles from "./ResultStates.module.css";
+import { StateView } from "@/components/ui/StateView";
 
-/** No results: the illustration and a title. "Clear filters" only when filters hide everything. */
+/** No results. "Clear filters" only when filters hide everything. */
 export function EmptyState({ hasFilters, onClear }: { hasFilters: boolean; onClear: () => void }) {
   return (
-    <div className={styles.empty}>
-      {/* static, bundled SVG (no user data): inlined so the theme colours and the animation reach its parts */}
-      <div className={styles.art} aria-hidden="true" dangerouslySetInnerHTML={{ __html: EMPTY_ART }} />
-      <b>No repositories matched.</b>
+    <StateView art="empty" title="No repositories matched.">
       {hasFilters && (
         <button className={`${ui.btn} ${ui.ghost}`} onClick={onClear}>
           Clear filters
         </button>
       )}
-    </div>
+    </StateView>
   );
 }
 
+const TITLE: Record<SearchError["kind"], string> = {
+  offline: "The search API is offline.",
+  failed: "Search failed.",
+  unavailable: "Live search isn't ready.",
+  invalid: "Try another query.",
+};
+
+/** Search failed: no connection (offline, failed) or the empty folder (the query or the index is the problem). */
 export function ErrorState({ error, onPreview, onRetry, onBm25 }: { error: SearchError; onPreview: () => void; onRetry: () => void; onBm25?: () => void }) {
+  const bm25 = error.kind === "unavailable" && onBm25;
   return (
-    <div className={styles.box} role="alert">
-      <b>{error.kind === "unavailable" ? "Live search isn't ready." : error.kind === "offline" ? "The search API is offline." : error.kind === "invalid" ? "Try another query." : "Search failed."}</b>
-      <p>{error.message}</p>
-      <div className={styles.actions}>
-        {error.kind === "unavailable" && onBm25 && (
-          <button className={`${ui.btn} ${ui.primary}`} onClick={onBm25}>
-            Search with BM25
-          </button>
-        )}
-        <button className={`${ui.btn} ${error.kind === "unavailable" && onBm25 ? ui.ghost : ui.primary}`} onClick={onPreview}>
-          Use preview data
+    <StateView art={error.kind === "offline" || error.kind === "failed" ? "offline" : "empty"} title={TITLE[error.kind]} text={error.message} alert>
+      {bm25 && (
+        <button className={`${ui.btn} ${ui.primary}`} onClick={onBm25}>
+          Search with BM25
         </button>
-        <button className={`${ui.btn} ${ui.ghost}`} onClick={onRetry}>
-          Try again
-        </button>
-      </div>
-    </div>
+      )}
+      <button className={`${ui.btn} ${bm25 ? ui.ghost : ui.primary}`} onClick={onPreview}>
+        Use preview data
+      </button>
+      <button className={`${ui.btn} ${ui.ghost}`} onClick={onRetry}>
+        Try again
+      </button>
+    </StateView>
   );
 }

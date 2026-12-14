@@ -1,29 +1,5 @@
-.box {
-  display: grid;
-  gap: 10px;
-  justify-items: start;
-  padding: 28px;
-  border-radius: var(--r-card);
-  border: 1.5px dashed var(--line);
-  color: var(--body);
-}
-.box b {
-  font-size: 1.05rem;
-  color: var(--ink);
-}
-.box p {
-  max-width: 40rem;
-  color: var(--muted);
-}
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 4px;
-}
-
-/* empty state: the illustration, centred, in the theme's colours */
-.empty {
+/* Something belongs here but isn't: the illustration, a title, a line on why, and the ways out, centred. */
+.view {
   display: grid;
   justify-items: center;
   align-content: center; /* centred in the space left under the tabs */
@@ -33,7 +9,11 @@
   text-align: center;
   color: var(--body);
 }
-.empty b {
+.view p {
+  max-width: 34rem;
+  color: var(--muted);
+}
+.view b {
   font-family: var(--f-display);
   font-size: 1.35rem;
   font-weight: 400;
@@ -79,6 +59,13 @@
     transform-origin: 50% 0%;
     animation: artSwing 6s ease-in-out infinite;
   }
+  .art :global(.a-background-simple) {
+    animation: artFade 0.8s var(--ease) both;
+  }
+  .art :global(.a-device) {
+    transform-origin: 50% 100%;
+    animation: artPop 0.7s 0.15s var(--ease) both, artTilt 5s 0.9s ease-in-out infinite;
+  }
   .art :global(.a-character) {
     transform-origin: 50% 100%;
     animation: artBreathe 4s ease-in-out infinite;
@@ -119,4 +106,29 @@
   50% {
     transform: scaleY(1.012);
   }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+/* compact: inside a panel or a table, not a whole page */
+.compact {
+  min-height: 0;
+  gap: 6px;
+  padding: 18px 16px 22px;
+}
+.compact .art {
+  width: min(220px, 70%);
+  margin-bottom: -2px;
+}
+.compact b {
+  font-size: 1.05rem;
+}
+.compact p {
+  font-size: 0.86rem;
 }

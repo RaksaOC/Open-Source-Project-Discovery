@@ -68,10 +68,29 @@ def _flatten(rec: dict) -> dict:
     }
 
 
+CORPUS_COLUMNS = ["full_name", "url", "name", "description", "readme", "topics", "languages", "language",
+                  "technologies", "complexity", "stars", "forks", "open_issues", "license", "created_at", "pushed_at",
+                  "contributors", "found_by", "selected_by", "readme_raw_chars", "english_share", "words"]
+
+
 def build_corpus(raw_dir: str | Path, out_path: str | Path, config: dict | None = None,
                  stopwords: set[str] | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Clean the raw records and write corpus.parquet + cleaning_log.csv next to it.
     Returns (corpus, log)."""
+    raw_dir, out_path = Path(raw_dir), Path(out_path)
+    corpus, log_df = clean_records(list(iter_jsonl(raw_dir / "repos.jsonl")), config, stopwords)
+    corpus["languages"] = corpus["languages"].map(json.dumps)          # {"Python": 7053435, …} as JSON text: one column, any keys
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    corpus.to_parquet(out_path, index=False)
+    log_df.to_csv(out_path.parent / "cleaning_log.csv", index=False)
+    return corpus, log_df
+
+
+def clean_records(records: list[dict], config: dict | None = None,
+                  stopwords: set[str] | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """The cleaning rules on raw records (the crawler's repos.jsonl format), in memory: the one copy used by the
+    batch pipeline above and by the admin worker for a single fetched repository. Returns (corpus, log);
+    `languages` stays a dict here. A record that a rule removes is simply not in the corpus (the log says which)."""
     config = config or {}
     pre = config.get("preprocessing", {})
     max_chars = pre.get("readme_max_chars", 20000)
@@ -81,8 +100,7 @@ def build_corpus(raw_dir: str | Path, out_path: str | Path, config: dict | None 
         from nltk.corpus import stopwords as sw
         stopwords = set(sw.words("english"))
 
-    raw_dir, out_path = Path(raw_dir), Path(out_path)
-    df = pd.DataFrame([_flatten(r) for r in iter_jsonl(raw_dir / "repos.jsonl")])
+    df = pd.DataFrame([_flatten(r) for r in records], columns=list(_flatten({"full_name": "x/x"})))
     log = []
 
     def step(rule: str, keep: pd.Series | None = None, changed: int | None = None, note: str = ""):
@@ -135,14 +153,10 @@ def build_corpus(raw_dir: str | Path, out_path: str | Path, config: dict | None 
     step("technologies: frameworks, libraries, databases (config/technologies.yaml)",
          changed=int((df["technologies"].map(len) > 0).sum()), note="programming languages stay in `language`")
 
-    cols = ["full_name", "url", "name", "description", "readme", "topics", "languages", "language", "technologies",
-            "complexity", "stars", "forks", "open_issues", "license", "created_at", "pushed_at", "contributors",
-            "found_by", "selected_by", "readme_raw_chars", "english_share", "words"]
-    corpus = df[cols].reset_index(drop=True)
-    corpus["languages"] = corpus["languages"].map(json.dumps)          # {"Python": 7053435, …} as JSON text: one column, any keys
+    return df[CORPUS_COLUMNS].reset_index(drop=True), pd.DataFrame(log)
 
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    log_df = pd.DataFrame(log)
-    corpus.to_parquet(out_path, index=False)
-    log_df.to_csv(out_path.parent / "cleaning_log.csv", index=False)
-    return corpus, log_df
+
+def removed_by(log: pd.DataFrame) -> str | None:
+    """The first rule that removed something (for one record: why it was dropped), or None."""
+    hit = log[log["removed"] > 0]
+    return None if hit.empty else str(hit.iloc[0]["rule"])

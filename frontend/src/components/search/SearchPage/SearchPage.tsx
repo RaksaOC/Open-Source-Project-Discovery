@@ -2,7 +2,6 @@
 
 import { AnimatePresence, MotionConfig } from "motion/react";
 import { useEffect, useState } from "react";
-import { SiteFooter } from "@/components/ui/SiteFooter";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { EASE } from "@/lib/motion";
 import { servicesFor } from "@/services";
@@ -37,7 +36,6 @@ export function SearchPage() {
         ) : (
           <Landing input={search.input} onInput={search.setInput} onSubmit={search.submit} />
         )}
-        <SiteFooter source={search.source} onSource={search.setSource} />
         <AnimatePresence>{repo && search.res && <RepoDrawer key="drawer" repo={repo} view={search.res} source={search.source} onClose={() => setOpenName(null)} onOpen={setOpenName} />}</AnimatePresence>
       </div>
     </MotionConfig>

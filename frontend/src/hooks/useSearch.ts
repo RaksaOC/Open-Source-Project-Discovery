@@ -17,7 +17,7 @@ export interface SearchError {
 }
 
 export function toSearchError(e: unknown): SearchError {
-  if (e instanceof ServiceError) return { kind: e.kind === "server" ? "failed" : e.kind, message: e.message };
+  if (e instanceof ServiceError) return { kind: e.kind === "server" || e.kind === "conflict" ? "failed" : e.kind, message: e.message };
   return { kind: "failed", message: "Search failed. Try again." };
 }
 
@@ -41,13 +41,9 @@ function writeUrl(q: string, method: Method, replace: boolean, all = false) {
   else history.pushState(null, "", url);
 }
 
+/** Always the live API: the footer's source switch is gone, so an old saved "preview" choice is ignored. */
 function readSource(): DataSource {
-  try {
-    const v = localStorage.getItem(SOURCE_KEY);
-    return v === "live" || v === "preview" ? v : DEFAULT_SOURCE;
-  } catch {
-    return DEFAULT_SOURCE;
-  }
+  return DEFAULT_SOURCE;
 }
 
 /**

@@ -23,3 +23,8 @@ class Settings:
     semantic: bool = os.environ.get("DISCOVERY_SEMANTIC", "1") != "0"
     max_k: int = int(os.environ.get("DISCOVERY_MAX_K", "50"))
     cors_origins: tuple[str, ...] = field(default_factory=_origins)
+    # V2 admin: PostgreSQL (docker compose service "db"); unset = no admin, search only
+    database_url: str | None = os.environ.get("DATABASE_URL") or None
+    # versioned indexes (v1/, v2/ … and active.json); when active.json exists, search serves that version
+    indexes_dir: Path = Path(os.environ.get("DISCOVERY_INDEXES_DIR", PATHS["index"].parent / "indexes"))
+    snapshots_dir: Path = Path(os.environ.get("DISCOVERY_SNAPSHOTS_DIR", PATHS["index"].parent / "snapshots"))

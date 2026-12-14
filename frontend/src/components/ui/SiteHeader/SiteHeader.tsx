@@ -1,16 +1,18 @@
 "use client";
 
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { ThemeToggle } from "../ThemeToggle";
 import styles from "./SiteHeader.module.css";
 
-/** Top bar shared by the search page and the tour: brand and theme switch only. */
-export function SiteHeader({ onBrand }: { onBrand?: () => void }) {
+/** Top bar shared by the search page, the tour and the admin: brand, optional centre content (the admin's
+    screen tabs) and the theme switch. */
+export function SiteHeader({ onBrand, href = "/", children }: { onBrand?: () => void; href?: string; children?: ReactNode }) {
   return (
-    <header className={styles.header}>
+    <header className={children ? `${styles.header} ${styles.withNav}` : styles.header}>
       <Link
         className={styles.brand}
-        href="/"
+        href={href}
         onClick={(e) => {
           if (onBrand) {
             e.preventDefault();
@@ -21,7 +23,10 @@ export function SiteHeader({ onBrand }: { onBrand?: () => void }) {
         <BrandMark />
         <span>Discovery Engine</span>
       </Link>
-      <ThemeToggle />
+      {children}
+      <div className={styles.end}>
+        <ThemeToggle />
+      </div>
     </header>
   );
 }

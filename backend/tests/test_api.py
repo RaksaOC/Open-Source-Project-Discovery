@@ -40,7 +40,8 @@ def client(corpus, tmp_path_factory):
     df, path = corpus
     index = tmp_path_factory.mktemp("index")
     SearchEngine.build(df, semantic=False, log=lambda _: None).save(index)
-    app = create_app(Settings(index_dir=index, corpus_path=path, semantic=False))
+    app = create_app(Settings(index_dir=index, corpus_path=path, semantic=False, database_url=None,
+                              indexes_dir=index.parent / "no-indexes"))
     with TestClient(app) as c:
         yield c
 
@@ -89,7 +90,8 @@ def test_bad_method_and_k_are_422(client):
 
 
 def test_missing_index_still_starts(corpus, tmp_path):
-    app = create_app(Settings(index_dir=tmp_path, corpus_path=corpus[1], semantic=False))
+    app = create_app(Settings(index_dir=tmp_path, corpus_path=corpus[1], semantic=False, database_url=None,
+                              indexes_dir=tmp_path / "no-indexes"))
     with TestClient(app) as c:
         h = c.get("/api/health").json()
         assert not h["ok"] and "index" in h["errors"]

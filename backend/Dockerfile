@@ -1,4 +1,4 @@
-# Search API (FastAPI) over the discovery package.
+# Search API (FastAPI) over the discovery package. The admin worker runs the same image (compose: worker).
 FROM python:3.12-slim
 
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONUNBUFFERED=1
@@ -15,7 +15,7 @@ COPY app ./app
 COPY main.py ./
 COPY config ./config
 COPY eval ./eval
-RUN pip install --no-deps -e . && mkdir -p data/raw data/processed data/index
+RUN pip install --no-deps -e . && mkdir -p data/raw data/processed data/index data/indexes data/snapshots
 
 RUN useradd --create-home --uid 1001 app && chown -R app /app/data
 USER app

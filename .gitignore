@@ -17,6 +17,8 @@ venv/
 backend/data/raw/*
 backend/data/processed/*
 backend/data/index/*
+backend/data/indexes/
+backend/data/snapshots/
 !backend/data/**/.gitkeep
 # data is shared as zips (docs/handoff-methods.md), never committed
 backend/data/*.zip
