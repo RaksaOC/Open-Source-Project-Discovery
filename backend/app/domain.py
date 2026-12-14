@@ -20,6 +20,7 @@ class Health(BaseModel):
     corpus_size: int
     built_at: str | None           # when the index was built
     errors: dict[str, str]         # what is missing and how to fix it (index, semantic, ...)
+    index_version: str | None = None   # the published version (data/indexes/active.json); None: the V1 folder
 
 
 class MethodInfo(BaseModel):

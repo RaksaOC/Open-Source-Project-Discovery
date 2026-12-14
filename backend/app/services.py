@@ -131,8 +131,9 @@ class BrowseService:
 
 class HealthService:
     def __init__(self, engine: SearchEngine | None, repos: RepoRepository | None, catalog: MethodCatalog,
-                 load_errors: dict[str, str]):
+                 load_errors: dict[str, str], version: str | None = None):
         self.engine, self.repos, self.catalog, self.load_errors = engine, repos, catalog, load_errors
+        self.version = version
 
     def check(self) -> Health:
         ready = self.engine is not None and self.repos is not None
@@ -141,4 +142,5 @@ class HealthService:
             errors.update(self.engine.errors)
         return Health(ok=ready, index_ready=self.engine is not None, methods=self.catalog.available,
                       default_method=self.catalog.default, corpus_size=len(self.repos) if self.repos else 0,
-                      built_at=self.engine.manifest.get("built_at") if self.engine else None, errors=errors)
+                      built_at=self.engine.manifest.get("built_at") if self.engine else None, errors=errors,
+                      index_version=self.version)
