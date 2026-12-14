@@ -29,3 +29,6 @@ networkx>=3.2          # repository graph, PageRank, HITS
 # --- API (served to the Next.js frontend) ---
 fastapi>=0.115
 uvicorn[standard]>=0.32
+# V2 admin: PostgreSQL corpus and job queue
+sqlalchemy>=2.0
+psycopg[binary]>=3.2

@@ -1,50 +1,43 @@
-import type { Method } from "@/lib/api/types";
-import type { SearchError } from "@/lib/search/types";
+import type { SearchError } from "@/hooks/useSearch";
 import ui from "@/components/ui/primitives/primitives.module.css";
-import styles from "./ResultStates.module.css";
+import { StateView } from "@/components/ui/StateView";
 
-export function EmptyState({ hasFilters, method, excluded, onClear, onHybrid }: { hasFilters: boolean; method: Method; excluded: string[]; onClear: () => void; onHybrid: () => void }) {
-  const exact = method === "boolean" || method === "bm25" || method === "tfidf";
+/** No results. "Clear filters" only when filters hide everything. */
+export function EmptyState({ hasFilters, onClear }: { hasFilters: boolean; onClear: () => void }) {
   return (
-    <div className={styles.box}>
-      <b>No repositories matched.</b>
-      <p>
-        {hasFilters
-          ? "Your filters hide every result."
-          : method === "boolean"
-            ? "Boolean search needs every word to appear exactly. Hybrid search also finds repositories that describe the same thing in other words."
-            : "Try fewer words, or describe what the project does rather than its name."}
-        {excluded.length > 0 && ` You excluded ${excluded.join(", ")}.`}
-      </p>
-      <div className={styles.actions}>
-        {hasFilters && (
-          <button className={`${ui.btn} ${ui.ghost}`} onClick={onClear}>
-            Clear filters
-          </button>
-        )}
-        {exact && (
-          <button className={`${ui.btn} ${ui.ghost}`} onClick={onHybrid}>
-            Try Hybrid search
-          </button>
-        )}
-      </div>
-    </div>
+    <StateView art="empty" title="No repositories matched.">
+      {hasFilters && (
+        <button className={`${ui.btn} ${ui.ghost}`} onClick={onClear}>
+          Clear filters
+        </button>
+      )}
+    </StateView>
   );
 }
 
-export function ErrorState({ error, onPreview, onRetry }: { error: SearchError; onPreview: () => void; onRetry: () => void }) {
+const TITLE: Record<SearchError["kind"], string> = {
+  offline: "The search API is offline.",
+  failed: "Search failed.",
+  unavailable: "Live search isn't ready.",
+  invalid: "Try another query.",
+};
+
+/** Search failed: no connection (offline, failed) or the empty folder (the query or the index is the problem). */
+export function ErrorState({ error, onPreview, onRetry, onBm25 }: { error: SearchError; onPreview: () => void; onRetry: () => void; onBm25?: () => void }) {
+  const bm25 = error.kind === "unavailable" && onBm25;
   return (
-    <div className={styles.box} role="alert">
-      <b>{error.kind === "not-implemented" ? "Live search isn't ready yet." : "Search failed."}</b>
-      <p>{error.message}</p>
-      <div className={styles.actions}>
-        <button className={`${ui.btn} ${ui.primary}`} onClick={onPreview}>
-          Use preview data
+    <StateView art={error.kind === "offline" || error.kind === "failed" ? "offline" : "empty"} title={TITLE[error.kind]} text={error.message} alert>
+      {bm25 && (
+        <button className={`${ui.btn} ${ui.primary}`} onClick={onBm25}>
+          Search with BM25
         </button>
-        <button className={`${ui.btn} ${ui.ghost}`} onClick={onRetry}>
-          Try again
-        </button>
-      </div>
-    </div>
+      )}
+      <button className={`${ui.btn} ${bm25 ? ui.ghost : ui.primary}`} onClick={onPreview}>
+        Use preview data
+      </button>
+      <button className={`${ui.btn} ${ui.ghost}`} onClick={onRetry}>
+        Try again
+      </button>
+    </StateView>
   );
 }

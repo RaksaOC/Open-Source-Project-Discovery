@@ -1,36 +1,35 @@
 "use client";
 
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
-import type { Method } from "@/lib/api/types";
-import { cx } from "@/lib/cx";
-import { SAMPLE_SIZE } from "@/lib/preview/fakeSearch";
-import { METHOD_INFO } from "@/lib/search/labels";
-import type { DataSource } from "@/lib/search/types";
+import type { Method } from "@/domain/search";
+import { SAMPLE_REPOS } from "@/content/sampleRepos";
+
+const SAMPLE_SIZE = SAMPLE_REPOS.length;
+import { METHOD_INFO } from "@/domain/search";
+import type { DataSource } from "@/domain/search";
 import styles from "./SearchProgress.module.css";
 
-/** Shown while a new search runs: pipeline steps tick off over shimmering placeholder cards. */
+/** Shown while a new search runs: one line naming the current pipeline step, above shimmering placeholder cards. */
 export function SearchProgress({ method, source }: { method: Method; source: DataSource }) {
   const what = source === "preview" ? `${SAMPLE_SIZE} sample repositories` : "the index";
   const steps = ["Reading your query", `Ranking ${what} with ${METHOD_INFO[method].label}`, "Boosting popular projects", "Explaining each match"];
   const [step, setStep] = useState(0);
   useEffect(() => {
-    const id = window.setInterval(() => setStep((s) => Math.min(s + 1, steps.length - 1)), 220);
+    const id = window.setInterval(() => setStep((s) => Math.min(s + 1, steps.length - 1)), 400);   // slower than the fade, so each step is readable
     return () => window.clearInterval(id);
   }, [steps.length]);
 
   return (
     <div role="status" aria-live="polite">
-      <ul className={styles.steps}>
-        {steps.map((t, i) => (
-          <motion.li key={t} initial={{ opacity: 0, x: -8 }} animate={{ opacity: i <= step ? 1 : 0.35, x: 0 }} transition={{ delay: i * 0.08 }}>
-            <span className={cx(styles.icon, i < step && styles.done)} aria-hidden="true">
-              {i < step ? "✓" : i === step ? <span className={styles.spin} /> : null}
-            </span>
-            {t}
-          </motion.li>
-        ))}
-      </ul>
+      <p className={styles.line}>
+        <span className={styles.spin} aria-hidden="true" />
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.span key={step} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.12 }}>
+            {steps[step]}
+          </motion.span>
+        </AnimatePresence>
+      </p>
       <ol className={styles.cards} aria-hidden="true">
         {[0, 1, 2].map((i) => (
           <motion.li key={i} className={styles.card} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 + i * 0.08 }}>
