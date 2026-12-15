@@ -23,11 +23,17 @@
   justify-content: flex-end;
   align-items: center;
 }
-/* with the docked search box: it takes the room between the brand and the theme switch */
-.withTools {
-  flex: 1;
+/* with the docked search box: brand | search | theme, the search centred on the page and at most 560px wide
+   (on narrower screens it takes the room between the brand and the switch) */
+.withCenter {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 560px) 1fr;
+  gap: 20px;
+}
+.center {
   min-width: 0;
-  gap: 14px;
+  display: flex;
+  justify-content: center;
 }
 /* the search page after a search, on wide screens: the bar stays at the top */
 .sticky {

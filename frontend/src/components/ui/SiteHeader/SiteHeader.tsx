@@ -12,20 +12,20 @@ type Props = {
   href?: string;
   /** Centre content (the admin's screen tabs). */
   children?: ReactNode;
-  /** Content just left of the theme switch (the search box, docked after a search on wide screens). */
-  tools?: ReactNode;
+  /** Content in the middle of the bar, truly centred (the search box, docked after a search on wide screens). */
+  center?: ReactNode;
   /** Stay at the top while the page scrolls, frosted once content passes behind. */
   sticky?: boolean;
 };
 
-/** Top bar shared by the search page, the tour and the admin: brand, optional centre content, optional tools and
-    the theme switch. */
-export function SiteHeader({ onBrand, href = "/", children, tools, sticky }: Props) {
+/** Top bar shared by the search page, the tour and the admin: brand, optional centre content (admin tabs, or the
+    search box) and the theme switch. */
+export function SiteHeader({ onBrand, href = "/", children, center, sticky }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const stuck = useStuck(wrap);
   return (
     <div ref={wrap} className={cx(sticky && styles.sticky, sticky && stuck && styles.stuck)}>
-      <header className={cx(styles.header, Boolean(children) && styles.withNav)}>
+      <header className={cx(styles.header, Boolean(children) && styles.withNav, Boolean(center) && styles.withCenter)}>
         <Link
           className={styles.brand}
           href={href}
@@ -40,8 +40,8 @@ export function SiteHeader({ onBrand, href = "/", children, tools, sticky }: Pro
           <span>Discovery Engine</span>
         </Link>
         {children}
-        <div className={cx(styles.end, Boolean(tools) && styles.withTools)}>
-          {tools}
+        {center && <div className={styles.center}>{center}</div>}
+        <div className={styles.end}>
           <ThemeToggle />
         </div>
       </header>

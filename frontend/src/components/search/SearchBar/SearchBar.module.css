@@ -25,14 +25,15 @@
 /* in the top bar (wide screens): no bar of its own, a slimmer box */
 .docked {
   position: relative;
-  width: min(560px, 100%);
+  width: 100%;
   min-width: 0;
 }
 .docked .box {
   max-width: none;
 }
 .docked form {
-  height: 44px;
+  --h: 44px;
+  --in: 4px;
 }
 .docked .progress {
   left: 22px;

@@ -32,7 +32,7 @@ export function SearchPage() {
   return (
     <MotionConfig reducedMotion="user" transition={{ duration: 0.4, ease: EASE }}>
       <div className={styles.shell}>
-        <SiteHeader onBrand={search.reset} sticky={docked} tools={docked ? <SearchBar search={search} docked /> : undefined} />
+        <SiteHeader onBrand={search.reset} sticky={docked} center={docked ? <SearchBar search={search} docked /> : undefined} />
         {active && !docked && <SearchBar search={search} />}
         {search.query ? (
           <Results key={search.source} search={search} onOpenRepo={setOpenName} />
