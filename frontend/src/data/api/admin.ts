@@ -10,7 +10,7 @@ import { get, send } from "./http";
 type Iso = string;
 interface SliceDto {
   id: number; domain: string; framework: string; name: string; other: boolean; min_stars: number; quota: number;
-  status: Slice["status"]; github_total: number | null; kept: number; thin: boolean; last_discovered_at: Iso | null;
+  status: Slice["status"]; github_total: number | null; kept: number; thin: boolean; last_discovered_at: Iso | null; search_query: string;
 }
 interface CorpusDto {
   repos: number; excluded: number; dropped: number; multi_slice: number; thin: number; paused: number;
@@ -48,6 +48,7 @@ const maybeDate = (s: Iso | null) => (s ? new Date(s) : null);
 const slice = (s: SliceDto): Slice => ({
   id: s.id, domain: s.domain, framework: s.framework, name: s.name, other: s.other, minStars: s.min_stars, quota: s.quota,
   status: s.status, githubTotal: s.github_total, kept: s.kept, thin: s.thin, lastDiscoveredAt: maybeDate(s.last_discovered_at),
+  searchQuery: s.search_query,
 });
 
 const repo = (r: RepoDto): Repo => ({

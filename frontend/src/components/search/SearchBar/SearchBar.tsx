@@ -9,13 +9,14 @@ import { useStuck } from "@/hooks/useStuck";
 import { SearchBox } from "../SearchBox";
 import styles from "./SearchBar.module.css";
 
-/** The sticky search box above the results and the corpus. One instance for both, so the box keeps focus while
-    typing switches between them; typing searches after a short pause (no Enter needed). */
-export function SearchBar({ search }: { search: SearchState }) {
+/** The search box above the results and the corpus. One instance for both, so the box keeps focus while typing
+    switches between them; typing searches after a short pause (no Enter needed). On wide screens it is `docked` in the
+    top bar, left of the theme switch; on phones it is a sticky bar of its own under the top bar. */
+export function SearchBar({ search, docked = false }: { search: SearchState; docked?: boolean }) {
   const bar = useRef<HTMLDivElement>(null);
   const stuck = useStuck(bar); // frosted only once content passes behind the bar
   return (
-    <div ref={bar} className={cx(styles.bar, stuck && styles.stuck)}>
+    <div ref={bar} className={docked ? styles.docked : cx(styles.bar, stuck && styles.stuck)}>
       <motion.div className={styles.box} layoutId="search-box" transition={BOX_LAYOUT}>
         <SearchBox value={search.input} onChange={search.type} onSubmit={search.submit} onClear={search.browse} />
       </motion.div>

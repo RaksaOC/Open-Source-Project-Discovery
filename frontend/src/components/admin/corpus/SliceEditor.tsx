@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import type { Slice, SliceStatus } from "@/domain/admin";
+import { githubSearchUrl, type Slice, type SliceStatus } from "@/domain/admin";
 import { ago, int } from "@/lib/format";
 import { cx } from "@/lib/cx";
 import { styles as s } from "../ui";
 import m from "./corpus.module.css";
+import { SliceRepos } from "./SliceRepos";
 
 type Props = {
   slice: Slice;
@@ -14,8 +15,8 @@ type Props = {
   onDiscover: () => void;
 };
 
-/** One slice (shown in a side sheet): its numbers, its quota and star limit; discovery and pause are the
-    sheet's bottom actions. */
+/** One slice (shown in a side sheet): its numbers (On GitHub opens the same search on github.com), its quota and
+    star limit, and the repositories it keeps; discovery and pause are the sheet's bottom actions. */
 export function SliceEditor({ slice, busy, onSave, onDiscover }: Props) {
   const [quota, setQuota] = useState(String(slice.quota));
   const [stars, setStars] = useState(String(slice.minStars));
@@ -31,7 +32,12 @@ export function SliceEditor({ slice, busy, onSave, onDiscover }: Props) {
         </div>
         <div>
           <dt>On GitHub</dt>
-          <dd>{slice.githubTotal === null ? "not searched" : int(slice.githubTotal)}</dd>
+          <dd>
+            <a className={m.ghLink} href={githubSearchUrl(slice.searchQuery)} target="_blank" rel="noreferrer" title={`Search GitHub: ${slice.searchQuery}`}>
+              {slice.githubTotal === null ? "not searched" : int(slice.githubTotal)}
+              <span aria-hidden="true"> ↗</span>
+            </a>
+          </dd>
         </div>
         <div>
           <dt>Quota</dt>
@@ -65,6 +71,7 @@ export function SliceEditor({ slice, busy, onSave, onDiscover }: Props) {
           </button>
         )}
       </form>
+      <SliceRepos sliceId={slice.id} />
       <div className={cx(m.formFoot, m.footActions)}>
         <button type="button" className={cx(s.btn, s.accent, m.wide)} disabled={busy !== null || paused || dirty} onClick={onDiscover} title={dirty ? "Save first" : undefined}>
           {busy === "discover" ? "Queuing…" : "Run discovery"}

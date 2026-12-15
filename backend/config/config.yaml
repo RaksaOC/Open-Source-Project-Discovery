@@ -78,7 +78,7 @@ preprocessing:
                     http, https, www, com, md, etc, also, via, see, get, make, need, want]
 
 ranking:
-  default_method: bm25          # boolean | tfidf | bm25 | semantic | hybrid (the UI default; BM25 until others are wired in)
+  default_method: hybrid        # boolean | tfidf | bm25 | semantic | hybrid (the UI default; bm25 if semantic isn't built)
   boolean: {operator: and_or}   # AND first, then OR ranked by words matched
   tfidf: {sublinear_tf: false}  # raw tf, smooth idf, cosine
   bm25: {k1: 1.5, b: 0.75}      # the k1 x b grid liked 2.0 / 0.9; kept the defaults until real labels

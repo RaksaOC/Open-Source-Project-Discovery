@@ -21,6 +21,27 @@
 .end {
   display: flex;
   justify-content: flex-end;
+  align-items: center;
+}
+/* with the docked search box: it takes the room between the brand and the theme switch */
+.withTools {
+  flex: 1;
+  min-width: 0;
+  gap: 14px;
+}
+/* the search page after a search, on wide screens: the bar stays at the top */
+.sticky {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  border-bottom: 1px solid transparent;
+  transition: background-color 0.25s var(--ease), border-color 0.25s var(--ease), backdrop-filter 0.25s var(--ease);
+}
+.stuck {
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border-bottom-color: var(--faint);
 }
 /* with centre content: brand | content | theme, the content truly centred */
 .withNav {

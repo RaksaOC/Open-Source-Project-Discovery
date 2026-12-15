@@ -5,6 +5,7 @@ No login yet: run it locally only. The frontend's DTOs (src/data/api/admin.ts) m
 from __future__ import annotations
 
 from datetime import datetime
+from functools import lru_cache
 from typing import Annotated, Generic, Literal, TypeVar
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -31,6 +32,7 @@ class SliceOut(BaseModel):
     kept: int
     thin: bool
     last_discovered_at: datetime | None
+    search_query: str                   # the GitHub search discovery runs for this slice
 
 
 class CorpusOut(BaseModel):
@@ -193,10 +195,17 @@ class NewSnapshot(BaseModel):
 
 
 # ---- mapping -----------------------------------------------------------------------------------------
+@lru_cache(maxsize=1)
+def _search_in() -> list[str]:
+    """Where discovery searches on GitHub (collection.search_in), so the admin can open the same search."""
+    from discovery.config import load_config
+    return load_config().get("collection", {}).get("search_in", ["name", "description", "topics", "readme"])
+
+
 def slice_out(s: d.Slice) -> SliceOut:
     return SliceOut(id=s.id, domain=s.domain, framework=s.framework, name=s.name, other=s.is_other,
                     min_stars=s.min_stars, quota=s.quota, status=s.status, github_total=s.github_total, kept=s.kept,
-                    thin=s.thin, last_discovered_at=s.last_discovered_at)
+                    thin=s.thin, last_discovered_at=s.last_discovered_at, search_query=d.search_query(s, _search_in()))
 
 
 def run_out(r: d.Run) -> RunOut:

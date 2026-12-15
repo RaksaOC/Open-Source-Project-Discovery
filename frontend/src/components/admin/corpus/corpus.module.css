@@ -100,6 +100,57 @@
   white-space: nowrap;
 }
 
+/* A slice's side sheet: the GitHub search link and the kept repositories */
+.ghLink {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--muted);
+  text-underline-offset: 3px;
+}
+.ghLink:hover {
+  text-decoration-color: currentColor;
+}
+.sliceRepos {
+  display: grid;
+  gap: 10px;
+}
+.repoList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.repoList li {
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+.repoLine {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+.repoLine > span {
+  flex: none;
+}
+.repoLine .repoName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.repoDesc {
+  color: var(--muted);
+  font-size: 0.78rem;
+  margin-top: 2px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 /* Add slice, in its side sheet: the form fills the sheet so the button sits at the bottom */
 .sheetForm {
   flex: 1 0 auto;

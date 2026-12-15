@@ -26,6 +26,7 @@ export interface Slice {
   kept: number;
   thin: boolean;
   lastDiscoveredAt: Date | null;
+  searchQuery: string; // the GitHub search discovery runs for this slice
 }
 
 export interface CorpusSummary {
@@ -74,6 +75,9 @@ export interface NewAxis {
   quota: number; // per slice
   discover: boolean;
 }
+
+/** The same search on github.com, to see what discovery sees. */
+export const githubSearchUrl = (query: string) => `https://github.com/search?q=${encodeURIComponent(query)}&type=repositories`;
 
 export const AXIS_LABEL: Record<Axis, string> = { domain: "Domain", framework: "Framework", topic: "Topic" };
 

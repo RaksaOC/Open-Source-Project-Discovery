@@ -1,33 +1,51 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
+import { cx } from "@/lib/cx";
+import { useStuck } from "@/hooks/useStuck";
 import { ThemeToggle } from "../ThemeToggle";
 import styles from "./SiteHeader.module.css";
 
-/** Top bar shared by the search page, the tour and the admin: brand, optional centre content (the admin's
-    screen tabs) and the theme switch. */
-export function SiteHeader({ onBrand, href = "/", children }: { onBrand?: () => void; href?: string; children?: ReactNode }) {
+type Props = {
+  onBrand?: () => void;
+  href?: string;
+  /** Centre content (the admin's screen tabs). */
+  children?: ReactNode;
+  /** Content just left of the theme switch (the search box, docked after a search on wide screens). */
+  tools?: ReactNode;
+  /** Stay at the top while the page scrolls, frosted once content passes behind. */
+  sticky?: boolean;
+};
+
+/** Top bar shared by the search page, the tour and the admin: brand, optional centre content, optional tools and
+    the theme switch. */
+export function SiteHeader({ onBrand, href = "/", children, tools, sticky }: Props) {
+  const wrap = useRef<HTMLDivElement>(null);
+  const stuck = useStuck(wrap);
   return (
-    <header className={children ? `${styles.header} ${styles.withNav}` : styles.header}>
-      <Link
-        className={styles.brand}
-        href={href}
-        onClick={(e) => {
-          if (onBrand) {
-            e.preventDefault();
-            onBrand();
-          }
-        }}
-      >
-        <BrandMark />
-        <span>Discovery Engine</span>
-      </Link>
-      {children}
-      <div className={styles.end}>
-        <ThemeToggle />
-      </div>
-    </header>
+    <div ref={wrap} className={cx(sticky && styles.sticky, sticky && stuck && styles.stuck)}>
+      <header className={cx(styles.header, Boolean(children) && styles.withNav)}>
+        <Link
+          className={styles.brand}
+          href={href}
+          onClick={(e) => {
+            if (onBrand) {
+              e.preventDefault();
+              onBrand();
+            }
+          }}
+        >
+          <BrandMark />
+          <span>Discovery Engine</span>
+        </Link>
+        {children}
+        <div className={cx(styles.end, Boolean(tools) && styles.withTools)}>
+          {tools}
+          <ThemeToggle />
+        </div>
+      </header>
+    </div>
   );
 }
 

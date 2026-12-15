@@ -231,6 +231,12 @@ def test_admin_routes(env):
         assert corpus["repos"] == 3 and corpus["domains"] == ["inventory management", "point of sale", "school management"]
         r = c.post("/api/admin/slices", json={"domain": "recipe planner", "framework": "flask", "quota": 5})
         assert r.status_code == 201 and r.json()["name"] == "recipe planner × flask"
+        # the GitHub search discovery runs for the slice, so the admin can open it on github.com
+        assert r.json()["search_query"].startswith('"recipe planner" flask archived:false fork:false in:')
+        assert all(s["search_query"] for s in c.get("/api/admin/corpus").json()["slices"])
+        sid0 = corpus["slices"][0]["id"]
+        kept = c.get("/api/admin/repos", params={"slice_id": sid0, "status": "ok"}).json()
+        assert kept["total"] == corpus["slices"][0]["kept"]                   # what the slice sheet lists
         assert c.post("/api/admin/slices", json={"domain": "recipe planner", "framework": "flask"}).status_code == 409
         sid = r.json()["id"]
         assert c.patch(f"/api/admin/slices/{sid}", json={"status": "paused"}).json()["status"] == "paused"
