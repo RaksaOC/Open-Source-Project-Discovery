@@ -1,8 +1,9 @@
 "use client";
 
+import { Fragment } from "react";
 import { cx } from "@/lib/cx";
 import { otherSlices, sliceMatrix, type CorpusSummary } from "@/domain/admin";
-import { styles as s } from "../ui";
+import { Skel, styles as s } from "../ui";
 import m from "./corpus.module.css";
 
 type Props = { corpus: CorpusSummary; selected: number | null; onSelect: (id: number) => void };
@@ -70,6 +71,32 @@ export function OtherSlices({ corpus, selected, onSelect }: Props) {
             {x.framework} <b>{x.kept}</b>
             {x.status === "paused" && <span className={s.cap}>paused</span>}
           </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The slice grid while the corpus loads: row heads and rows of shimmering cells. */
+export function SliceMatrixSkeleton({ rows = 12, cols = 12 }: { rows?: number; cols?: number }) {
+  return (
+    <div className={m.gridWrap} role="status" aria-label="Loading the slices">
+      <div className={m.grid} style={{ gridTemplateColumns: `150px repeat(${cols}, minmax(40px, 1fr))` }}>
+        <span />
+        {Array.from({ length: cols }, (_, i) => (
+          <span key={i} className={m.colHead}>
+            <Skel w={10} h={44 + ((i * 7) % 20)} />
+          </span>
+        ))}
+        {Array.from({ length: rows }, (_, r) => (
+          <Fragment key={r}>
+            <span className={m.rowHead}>
+              <Skel w={`${55 + ((r * 13) % 35)}%`} />
+            </span>
+            {Array.from({ length: cols }, (_, i) => (
+              <Skel key={i} h={30} className={m.skelCell} />
+            ))}
+          </Fragment>
         ))}
       </div>
     </div>

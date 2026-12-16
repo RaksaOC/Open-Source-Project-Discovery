@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useResource } from "@/hooks/admin/useResource";
 import { int } from "@/lib/format";
 import { adminServices } from "@/services";
-import { Empty, LoadState, Pager, styles as s } from "../ui";
+import { Empty, LoadState, Pager, SkeletonList, Stale, firstLoad, styles as s } from "../ui";
 import m from "./corpus.module.css";
 
 const api = adminServices.corpus;
@@ -24,6 +24,8 @@ export function SliceRepos({ sliceId }: { sliceId: number }) {
         {page && <span className={s.cap}>{int(page.total)}</span>}
       </div>
       <LoadState resource={repos} what="the repositories" compact />
+      {firstLoad(repos) && <SkeletonList rows={6} />}
+      <Stale on={repos.stale}>
       {page && !page.items.length && <Empty title="No repositories kept yet." text="Run discovery to fill this slice." />}
       {page && page.items.length > 0 && (
         <ol className={m.repoList} start={offset + 1}>
@@ -41,6 +43,7 @@ export function SliceRepos({ sliceId }: { sliceId: number }) {
         </ol>
       )}
       {page && <Pager total={page.total} offset={offset} limit={LIMIT} onPage={setOffset} />}
+      </Stale>
     </section>
   );
 }

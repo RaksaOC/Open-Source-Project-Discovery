@@ -505,3 +505,48 @@
   border: 1px solid var(--line);
   box-shadow: var(--pop);
 }
+
+/* skeletons (as the search page's placeholder cards) */
+.skel {
+  display: block;
+  max-width: 100%;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--surface-2) 0%, var(--faint) 30%, var(--line) 50%, var(--faint) 70%, var(--surface-2) 100%);
+  background-size: 300% 100%;
+  animation: skel 1.4s linear infinite;
+}
+.skelValue {
+  margin: 6px 0 4px;
+}
+.skelList {
+  display: grid;
+  gap: 14px;
+  padding: 4px 0;
+}
+.skelList > div {
+  display: grid;
+  gap: 7px;
+}
+@keyframes skel {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skel {
+    animation: none;
+  }
+}
+.staleWrap {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  transition: opacity 0.2s var(--ease);
+}
+.stale {
+  opacity: 0.5;
+  pointer-events: none;
+}

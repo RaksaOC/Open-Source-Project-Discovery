@@ -7,9 +7,11 @@ import { useResource } from "@/hooks/admin/useResource";
 import { ago, bytes, int } from "@/lib/format";
 import { cx } from "@/lib/cx";
 import { adminServices } from "@/services";
-import { Empty, LoadState, Notice, Panel, Pill, ScreenHead, Tile, styles as s } from "../ui";
+import { Empty, LoadState, Notice, Panel, Pill, ScreenHead, SkeletonTable, SkeletonTiles, Tile, firstLoad, styles as s } from "../ui";
 
 const api = adminServices.release;
+const VERSION_COLS = ["Version", "Status", "Repos", "Methods", "Built", "Checks", ""];
+const SNAPSHOT_COLS = ["Snapshot", "Repos", "Slices", "Index", "Created", "Note", "Size", ""];
 
 /** Release: build an index version beside the live one, check it, publish it (or roll back); freeze snapshots. */
 export function ReleaseScreen() {
@@ -33,6 +35,17 @@ export function ReleaseScreen() {
       </ScreenHead>
       <LoadState resource={release} what="releases" />
       <Notice notice={action.notice} onClose={action.clear} />
+      {firstLoad(release) && (
+        <>
+          <SkeletonTiles labels={["Live version", "Not yet in search", "Versions", "Snapshots"]} />
+          <Panel title="Index versions">
+            <SkeletonTable cols={VERSION_COLS} rows={3} />
+          </Panel>
+          <Panel title="Snapshots">
+            <SkeletonTable cols={SNAPSHOT_COLS} rows={3} />
+          </Panel>
+        </>
+      )}
       {r && (
         <>
           <Overview r={r} />

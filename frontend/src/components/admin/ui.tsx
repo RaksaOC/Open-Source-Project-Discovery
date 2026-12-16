@@ -191,3 +191,80 @@ export function ConfirmButton({ label, confirm, onConfirm, disabled, className }
     </details>
   );
 }
+
+/* Skeletons: shimmering placeholders in the shape of what is loading, as the search page shows placeholder cards
+   while a search runs. Shown only on the first load; a refresh keeps the last data on screen. */
+
+/** One shimmering bar. */
+export function Skel({ w = "100%", h = 12, className }: { w?: number | string; h?: number; className?: string }) {
+  return <span className={cx(s.skel, className)} style={{ width: w, height: h }} aria-hidden="true" />;
+}
+
+/** True while a resource has never loaded and hasn't failed: show its skeleton. */
+export const firstLoad = <T,>(r: Resource<T>) => r.data === null && r.error === null;
+
+/** The stat tiles row. */
+export function SkeletonTiles({ labels }: { labels: string[] }) {
+  return (
+    <div className={s.tiles} aria-hidden="true">
+      {labels.map((l) => (
+        <div key={l} className={s.tile}>
+          <span className={s.label}>{l}</span>
+          <Skel w="46%" h={28} className={s.skelValue} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const WIDTHS = ["72%", "48%", "60%", "38%", "54%", "66%", "44%"];
+
+/** A table: the real column heads over shimmering rows. */
+export function SkeletonTable({ cols, rows = 6 }: { cols: string[]; rows?: number }) {
+  return (
+    <div className={s.tableWrap} role="status" aria-label="Loading">
+      <table className={s.table}>
+        <thead>
+          <tr>
+            {cols.map((c, i) => (
+              <th key={i}>{c}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {Array.from({ length: rows }, (_, r) => (
+            <tr key={r}>
+              {cols.map((c, i) => (
+                <td key={i}>{c && <Skel w={WIDTHS[(r + i) % WIDTHS.length]} h={i === 0 ? 13 : 11} />}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** A list of lines (a name and a description under it). */
+export function SkeletonList({ rows = 5 }: { rows?: number }) {
+  return (
+    <div className={s.skelList} role="status" aria-label="Loading">
+      {Array.from({ length: rows }, (_, r) => (
+        <div key={r}>
+          <Skel w={WIDTHS[r % WIDTHS.length]} h={13} />
+          <Skel w="88%" h={10} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Dims data that is being replaced (a new filter or page loading), as the search page keeps old results under
+    its progress line. */
+export function Stale({ on, children }: { on: boolean; children: ReactNode }) {
+  return (
+    <div className={cx(s.staleWrap, on && s.stale)} aria-busy={on || undefined}>
+      {children}
+    </div>
+  );
+}

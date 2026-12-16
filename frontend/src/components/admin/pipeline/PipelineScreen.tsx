@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useUrlChoice, useUrlInt, writeParams } from "@/hooks/admin/useUrlParam";
 import { MAX_ATTEMPTS, jobSummary, runProgress, type JobStatus, type PipelineSummary, type Run } from "@/domain/admin";
 import { useAction } from "@/hooks/admin/useAction";
 import { useResource } from "@/hooks/admin/useResource";
@@ -8,23 +8,28 @@ import { ago, int } from "@/lib/format";
 import { cx } from "@/lib/cx";
 import { adminServices } from "@/services";
 import { Segmented } from "@/components/ui/Segmented/Segmented";
-import { Bar, Empty, LoadState, Notice, Pager, Panel, Pill, ScreenHead, Tile, styles as s } from "../ui";
+import { Bar, Empty, LoadState, Notice, Pager, Panel, Pill, ScreenHead, SkeletonTable, SkeletonTiles, Stale, Tile, firstLoad, styles as s } from "../ui";
 import { StateView } from "@/components/ui/StateView";
 
 const api = adminServices.pipeline;
 const LIMIT = 25;
 const POLL = 3_000;
 type Filter = "all" | JobStatus;
-const FILTERS: { value: Filter; label: string }[] = ["all", "pending", "running", "done", "failed", "cancelled"].map((v) => ({
+const STATUSES = ["all", "pending", "running", "done", "failed", "cancelled"] as const;
+const RUN_COLS = ["#", "Run", "Status", "Progress", "Started", ""];
+const JOB_COLS = ["#", "Type", "Target", "Status", "Tries", "Updated", ""];
+const FILTERS: { value: Filter; label: string }[] = STATUSES.map((v) => ({
   value: v as Filter,
   label: v === "all" ? "All" : v[0].toUpperCase() + v.slice(1),
 }));
 
-/** Pipeline: the worker, the runs it is working through and every job in the queue. */
+/** Pipeline: the worker, the runs it is working through and every job in the queue. The picked run and the jobs'
+    filter and page live in the URL (?run=…&status=…&page=…). */
 export function PipelineScreen() {
   const summary = useResource(() => api.summary(), "pipeline", POLL);
   const action = useAction();
-  const [runId, setRunId] = useState<number | null>(null);
+  const runId = useUrlInt("run", null);
+  const setRunId = (id: number | null) => writeParams({ run: id, page: null });
   const p = summary.data;
 
   return (
@@ -32,6 +37,14 @@ export function PipelineScreen() {
       <ScreenHead title="Pipeline" />
       <LoadState resource={summary} what="the pipeline" />
       <Notice notice={action.notice} onClose={action.clear} />
+      {firstLoad(summary) && (
+        <>
+          <SkeletonTiles labels={["Worker", "Pending", "Running", "Done", "Failed"]} />
+          <Panel title="Runs">
+            <SkeletonTable cols={RUN_COLS} rows={4} />
+          </Panel>
+        </>
+      )}
       {p && (
         <>
           <div className={s.tiles}>
@@ -55,9 +68,10 @@ export function PipelineScreen() {
             onCancel={(id) => action.run(`run:${id}`, () => api.cancelRun(id), () => `Run #${id} cancelled. Pending jobs won't start.`, summary.reload)}
             busy={action.busy}
           />
-          <Jobs runId={runId} onClearRun={() => setRunId(null)} onChanged={summary.reload} />
         </>
       )}
+      {/* loads on its own, beside the summary */}
+      {(!summary.error || p) && <Jobs runId={runId} onClearRun={() => setRunId(null)} onChanged={summary.reload} />}
     </div>
   );
 }
@@ -143,8 +157,8 @@ function Runs({ runs, runId, onPick, onCancel, busy }: { runs: Run[]; runId: num
 }
 
 function Jobs({ runId, onClearRun, onChanged }: { runId: number | null; onClearRun: () => void; onChanged: () => void }) {
-  const [filter, setFilter] = useState<Filter>("all");
-  const [offset, setOffset] = useState(0);
+  const filter = useUrlChoice<Filter>("status", STATUSES);
+  const offset = ((useUrlInt("page", 1) ?? 1) - 1) * LIMIT;
   const action = useAction();
   const query = { status: filter === "all" ? null : filter, runId, offset, limit: LIMIT };
   const jobs = useResource((signal) => api.jobs(query, { signal }), JSON.stringify(query), POLL);
@@ -156,7 +170,7 @@ function Jobs({ runId, onClearRun, onChanged }: { runId: number | null; onClearR
   return (
     <Panel title="Jobs" aside={jobs.data && <span className={s.cap}>{int(jobs.data.total)} jobs</span>}>
       <div className={s.toolbar}>
-        <Segmented value={filter} options={FILTERS} onChange={(v) => { setFilter(v); setOffset(0); }} label="Job status" />
+        <Segmented value={filter} options={FILTERS} onChange={(v) => writeParams({ status: v === "all" ? null : v, page: null })} label="Job status" />
         {runId !== null && (
           <button type="button" className={cx(s.chip, s.chipOn)} onClick={onClearRun}>
             Run #{runId} <span aria-hidden>×</span>
@@ -165,6 +179,8 @@ function Jobs({ runId, onClearRun, onChanged }: { runId: number | null; onClearR
       </div>
       <Notice notice={action.notice} onClose={action.clear} />
       <LoadState resource={jobs} what="the jobs" compact />
+      {firstLoad(jobs) && <SkeletonTable cols={JOB_COLS} rows={8} />}
+      <Stale on={jobs.stale}>
       <div className={s.tableWrap} hidden={!jobs.data?.items.length}>
         <table className={s.table}>
           <thead>
@@ -216,8 +232,17 @@ function Jobs({ runId, onClearRun, onChanged }: { runId: number | null; onClearR
           </tbody>
         </table>
       </div>
-      {jobs.data && !jobs.data.items.length && <Empty title="No jobs here." />}
-      {jobs.data && <Pager total={jobs.data.total} offset={offset} limit={LIMIT} onPage={setOffset} />}
+      {jobs.data && !jobs.data.items.length && (
+        <Empty title="No jobs here.">
+          {(filter !== "all" || runId !== null) && (
+            <button type="button" className={cx(s.btn, s.sm)} onClick={() => writeParams({ status: null, run: null, page: null })}>
+              Show all jobs
+            </button>
+          )}
+        </Empty>
+      )}
+      {jobs.data && <Pager total={jobs.data.total} offset={offset} limit={LIMIT} onPage={(o) => writeParams({ page: o / LIMIT + 1 === 1 ? null : o / LIMIT + 1 })} />}
+      </Stale>
     </Panel>
   );
 }

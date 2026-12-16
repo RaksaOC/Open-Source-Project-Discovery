@@ -346,3 +346,6 @@
   border-radius: var(--r-in);
   font-size: 0.95rem;
 }
+.skelCell {
+  border-radius: 5px;
+}

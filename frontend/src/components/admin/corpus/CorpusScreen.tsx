@@ -2,6 +2,7 @@
 
 import { AnimatePresence } from "motion/react";
 import { useCallback, useState } from "react";
+import { useUrlSheet } from "@/hooks/admin/useUrlParam";
 import { AXIS_LABEL, slicesFor, type Axis } from "@/domain/admin";
 import { useAction } from "@/hooks/admin/useAction";
 import { useResource } from "@/hooks/admin/useResource";
@@ -9,11 +10,11 @@ import { int } from "@/lib/format";
 import { adminServices } from "@/services";
 import { SideSheet } from "@/components/ui/SideSheet";
 import { CompassIcon, EyeIcon } from "../icons";
-import { ConfirmButton, LoadState, Notice, Panel, Pill, ScreenHead, Tile, styles as s } from "../ui";
+import { ConfirmButton, LoadState, Notice, Panel, Pill, ScreenHead, SkeletonTiles, Tile, firstLoad, styles as s } from "../ui";
 import { AddAxisForm } from "./AddAxisForm";
 import { AxesSheet } from "./AxesSheet";
 import { DiscoverForm } from "./DiscoverForm";
-import { OtherSlices, SliceMatrix } from "./SliceMatrix";
+import { OtherSlices, SliceMatrix, SliceMatrixSkeleton } from "./SliceMatrix";
 import { RepoTable } from "./RepoTable";
 import { SliceEditor } from "./SliceEditor";
 
@@ -21,16 +22,18 @@ const api = adminServices.corpus;
 
 /** Corpus: what is in the live corpus, by slice, and the repositories themselves.
     Sheets: a slice (from the grid), the domains-and-frameworks list (eye button), and on top of the list either
-    Add (a domain, framework or topic) or Discover. */
+    Add (a domain, framework or topic) or Discover. The open slice is in the URL (?slice=…), as are the
+    repository search, filter and page. */
 export function CorpusScreen() {
   const corpus = useResource(() => api.summary(), "corpus", 10_000);
   const action = useAction();
-  const [sliceId, setSliceId] = useState<number | null>(null);
+  const slice = useUrlSheet("slice");
+  const sliceId = slice.value === null ? null : Number(slice.value);
   const [axesOpen, setAxesOpen] = useState(false);
   const [top, setTop] = useState<{ kind: "add"; axis: Axis } | { kind: "discover" } | null>(null); // over the list
   const c = corpus.data;
 
-  const closeSlice = useCallback(() => setSliceId(null), []);
+  const closeSlice = slice.close;
   const closeAxes = useCallback(() => {
     setAxesOpen(false);
     setTop(null);
@@ -44,7 +47,7 @@ export function CorpusScreen() {
 
   const pick = (id: number) => {
     action.clear();
-    setSliceId(id);
+    slice.open(id);
   };
 
   return (
@@ -59,6 +62,15 @@ export function CorpusScreen() {
       </ScreenHead>
       <LoadState resource={corpus} what="the corpus" />
       <Notice notice={action.notice} onClose={action.clear} />
+
+      {firstLoad(corpus) && (
+        <>
+          <SkeletonTiles labels={["Repositories", "Slices", "Thin slices", "In 2+ slices", "Left out"]} />
+          <Panel title="Slices">
+            <SliceMatrixSkeleton />
+          </Panel>
+        </>
+      )}
 
       {c && (
         <>
@@ -90,10 +102,11 @@ export function CorpusScreen() {
             <SliceMatrix corpus={c} selected={selected?.id ?? null} onSelect={pick} />
             <OtherSlices corpus={c} selected={selected?.id ?? null} onSelect={pick} />
           </Panel>
-
-          <RepoTable onChanged={corpus.reload} />
         </>
       )}
+
+      {/* loads on its own, beside the summary */}
+      {!corpus.error || c ? <RepoTable onChanged={corpus.reload} /> : null}
 
       <AnimatePresence>
         {selected && (

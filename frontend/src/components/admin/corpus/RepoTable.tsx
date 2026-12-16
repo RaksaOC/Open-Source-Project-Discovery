@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useUrlChoice, useUrlInt, useUrlParam, writeParams } from "@/hooks/admin/useUrlParam";
 import type { RepoStatus } from "@/domain/admin";
 import { useAction } from "@/hooks/admin/useAction";
 import { useResource } from "@/hooks/admin/useResource";
@@ -8,12 +9,13 @@ import { ago, int } from "@/lib/format";
 import { cx } from "@/lib/cx";
 import { adminServices } from "@/services";
 import { Segmented } from "@/components/ui/Segmented/Segmented";
-import { Empty, LoadState, Notice, Pager, Panel, Pill, styles as s } from "../ui";
+import { Empty, LoadState, Notice, Pager, Panel, Pill, SkeletonTable, Stale, firstLoad, styles as s } from "../ui";
 import m from "./corpus.module.css";
 
 const api = adminServices.corpus;
 const LIMIT = 25;
 type Filter = "all" | RepoStatus;
+const COLS = ["Repository", "Slices", "Language", "Stars", "Fetched", "Status", ""];
 const FILTERS: { value: Filter; label: string }[] = [
   { value: "all", label: "All" },
   { value: "ok", label: "Kept" },
@@ -21,19 +23,29 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: "dropped", label: "Dropped" },
 ];
 
-/** Every repository the admin knows about, most stars first: search, filter, exclude, refetch. */
+/** Every repository the admin knows about, most stars first: search, filter, exclude, refetch.
+    The search, filter and page live in the URL (?q=…&status=…&page=…), replaced as they change, as on search. */
 export function RepoTable({ onChanged }: { onChanged: () => void }) {
-  const [text, setText] = useState("");
-  const [q, setQ] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
-  const [offset, setOffset] = useState(0);
+  const q = useUrlParam("q") ?? "";
+  const filter = useUrlChoice<Filter>("status", ["all", "ok", "excluded", "dropped"]);
+  const offset = ((useUrlInt("page", 1) ?? 1) - 1) * LIMIT;
+  const [text, setText] = useState(q);
+  const typed = useRef(q);
   const action = useAction();
 
+  // the box follows the URL (first load, Back/Forward) unless the change came from typing in it
   useEffect(() => {
-    const id = window.setTimeout(() => setQ(text), 250);
+    if (q !== typed.current.trim()) {
+      typed.current = q;
+      setText(q);
+    }
+  }, [q]);
+  useEffect(() => {
+    const t = text.trim();
+    if (t === q) return;
+    const id = window.setTimeout(() => writeParams({ q: t, page: null }), 250);
     return () => window.clearTimeout(id);
-  }, [text]);
-  useEffect(() => setOffset(0), [q, filter]);
+  }, [text, q]);
 
   const query = { q, status: filter === "all" ? null : filter, sliceId: null, offset, limit: LIMIT };
   const repos = useResource((signal) => api.repos(query, { signal }), JSON.stringify(query));
@@ -45,11 +57,16 @@ export function RepoTable({ onChanged }: { onChanged: () => void }) {
   return (
     <Panel id="repos" title="Repositories" aside={repos.data && <span className={s.cap}>{int(repos.data.total)} match</span>}>
       <div className={s.toolbar}>
-        <input className={s.input} type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Search name or description" aria-label="Search repositories" />
-        <Segmented value={filter} options={FILTERS} onChange={setFilter} label="Status" />
+        <input className={s.input} type="search" value={text} onChange={(e) => {
+            typed.current = e.target.value;
+            setText(e.target.value);
+          }} placeholder="Search name or description" aria-label="Search repositories" />
+        <Segmented value={filter} options={FILTERS} onChange={(v) => writeParams({ status: v === "all" ? null : v, page: null })} label="Status" />
       </div>
       <Notice notice={action.notice} onClose={action.clear} />
       <LoadState resource={repos} what="the repositories" compact />
+      {firstLoad(repos) && <SkeletonTable cols={COLS} rows={8} />}
+      <Stale on={repos.stale}>
       <div className={s.tableWrap} hidden={!repos.data?.items.length}>
         <table className={s.table}>
           <thead>
@@ -103,8 +120,17 @@ export function RepoTable({ onChanged }: { onChanged: () => void }) {
           </tbody>
         </table>
       </div>
-      {repos.data && !repos.data.items.length && <Empty title="No repositories match." />}
-      {repos.data && <Pager total={repos.data.total} offset={offset} limit={LIMIT} onPage={setOffset} />}
+      {repos.data && !repos.data.items.length && (
+        <Empty title="No repositories match." text={q || filter !== "all" ? "Try another search or status." : undefined}>
+          {(q || filter !== "all") && (
+            <button type="button" className={cx(s.btn, s.sm)} onClick={() => writeParams({ q: null, status: null, page: null })}>
+              Clear search
+            </button>
+          )}
+        </Empty>
+      )}
+      {repos.data && <Pager total={repos.data.total} offset={offset} limit={LIMIT} onPage={(o) => writeParams({ page: o / LIMIT + 1 === 1 ? null : o / LIMIT + 1 })} />}
+      </Stale>
     </Panel>
   );
 }
