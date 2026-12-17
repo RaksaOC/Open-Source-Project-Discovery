@@ -27,6 +27,7 @@ from app.api import router
 from app.repositories import RepoRepository
 from app.services import BrowseService, HealthService, LinkService, MethodCatalog, SearchService
 from app.settings import Settings
+from discovery.preprocess.text import tokenize
 from discovery.search import SearchEngine
 
 log = logging.getLogger("discovery")
@@ -48,6 +49,10 @@ def _serve(app: FastAPI, settings: Settings, engine: SearchEngine | None, repos:
         except (OSError, ValueError, KeyError, EOFError, pickle.UnpicklingError) as e:  # still starts; /api/health says why
             errors["index"] = str(e)
             log.error("index not loaded: %s", e)
+    try:
+        tokenize("warm up")       # loads the stop words and WordNet now: otherwise the first searches all wait for it
+    except LookupError as e:      # NLTK data not downloaded: the first search reports it, as before
+        log.error("text processing not ready: %s", e)
     if repos is None:
         try:
             repos = RepoRepository(corpus_path)

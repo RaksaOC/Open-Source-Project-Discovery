@@ -192,3 +192,12 @@ def test_index_without_links_uses_the_saved_ones(client, linked, corpus, tmp_pat
     (out / "links.csv").unlink()                                                      # an index from before the graph
     assert SearchEngine.load(out, semantic=False).graph.n_edges == 0                  # none of these repositories is in it
     assert client.get("/api/search", params={"q": "chat"}).json()["results"][0]["links"] is None
+
+
+def test_words_are_loaded_before_the_first_search(corpus, tmp_path):
+    from discovery.preprocess import text
+    text._lemma.cache_clear()              # words other tests already looked up
+    text._lemmatizer.cache_clear()
+    with TestClient(create_app(Settings(index_dir=tmp_path, corpus_path=corpus[1], semantic=False, database_url=None,
+                                        indexes_dir=tmp_path / "no-indexes"))):
+        assert text._lemmatizer.cache_info().currsize == 1
