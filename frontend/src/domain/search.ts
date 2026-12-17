@@ -39,8 +39,18 @@ export interface Reason {
   text: string;
 }
 
+/** Where a repository sits in the README link graph. Ranks: 1 = best, null = no link to judge by. */
+export interface LinkView {
+  citedBy: number; // READMEs that link to it
+  linksTo: number; // repositories its README links to
+  pagerankRank: number | null;
+  hubRank: number | null; // HITS: how good its list of links is
+  citedByTop: string[];
+}
+
 export interface RelatedRepo {
   full_name: string;
+  url?: string; // live data: opens on GitHub, as it may not be in the results
   description: string;
   stars: number;
   complexity: string;
@@ -67,6 +77,7 @@ export interface ResultView {
   /** Text score and rank under every method, when the source can tell us. */
   methodScores: Record<Method, number | null> | null;
   methodRanks: Record<Method, number | null> | null;
+  links: LinkView | null; // null: no README link to or from it
   related: RelatedRepo[];
 }
 
@@ -80,6 +91,7 @@ export interface SearchView {
   source: DataSource;
   query: string;
   method: Method;
+  popular: boolean; // stars, forks and PageRank mixed into the order
   parsed: ParsedQuery | null;
   results: ResultView[];
   excluded: string[];
@@ -107,8 +119,11 @@ export interface Health {
 /** A facet: each value with how many repositories have it. */
 export type Facet = [value: string, count: number][];
 
-/** Browsing the corpus with no query: filters only, most stars first. */
+export type BrowseSort = "stars" | "pagerank" | "hubs";
+
+/** Browsing the corpus with no query: filters and an order. */
 export interface BrowseQuery {
+  sort: BrowseSort;
   techs: string[]; // must use every one
   langs: string[]; // main language is any of these
   minStars: number;

@@ -143,12 +143,43 @@ export function RepoDrawer({ repo, view, source, onClose, onOpen }: RepoDrawerPr
             </Section>
           )}
 
+          {repo.links && (
+            <Section title="In the link graph" note="Links between the READMEs of the repositories we collected.">
+              <dl className={styles.reasons}>
+                {repo.links.citedBy > 0 && (
+                  <div>
+                    <dt>Linked from</dt>
+                    <dd>
+                      {repo.links.citedBy} {repo.links.citedBy === 1 ? "README" : "READMEs"}: {repo.links.citedByTop.join(", ")}
+                      {repo.links.citedBy > repo.links.citedByTop.length && "…"}
+                    </dd>
+                  </div>
+                )}
+                {repo.links.pagerankRank && (
+                  <div>
+                    <dt>PageRank</dt>
+                    <dd>#{repo.links.pagerankRank.toLocaleString()} in the corpus</dd>
+                  </div>
+                )}
+                {repo.links.linksTo > 0 && (
+                  <div>
+                    <dt>Links to</dt>
+                    <dd>
+                      {repo.links.linksTo} {repo.links.linksTo === 1 ? "repository" : "repositories"}
+                      {repo.links.hubRank && `, hub #${repo.links.hubRank.toLocaleString()} (HITS)`}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            </Section>
+          )}
+
           {repo.related.length > 0 && (
-            <Section title="Related projects" note="Linked by shared contributors, forks or README links in the repository graph.">
+            <Section title="Related projects" note="Linked to it, or listed next to it in the same README.">
               <ul className={styles.related}>
                 {repo.related.map((x) => (
                   <li key={x.full_name}>
-                    <button onClick={() => onOpen(x.full_name)}>
+                    <button onClick={() => (x.url ? window.open(x.url, "_blank", "noopener") : onOpen(x.full_name))} title={x.url && "Open on GitHub"}>
                       <b>{x.full_name.split("/")[1]}</b>
                       <span>{x.description}</span>
                       <span className={ui.muted}>

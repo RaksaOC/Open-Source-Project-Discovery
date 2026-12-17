@@ -6,12 +6,12 @@ import type {
 import type { BrowseQuery, BrowseView, DataSource, Health, Method, MethodStatus, ResultView, SearchView } from "@/domain/search";
 
 export interface SearchService {
-  search(query: string, method: Method, opts?: { signal?: AbortSignal }): Promise<SearchView>;
+  search(query: string, method: Method, opts?: { signal?: AbortSignal; popular?: boolean }): Promise<SearchView>;
   /** A repository outside the current results (preview "Related projects"); undefined when the source can't. */
   repo(fullName: string): ResultView | undefined;
 }
 
-/** The corpus with no query (empty search box): filtered, most stars first, a page at a time. */
+/** The corpus with no query (empty search box): filtered and sorted, a page at a time. */
 export interface BrowseService {
   browse(query: BrowseQuery, opts?: { signal?: AbortSignal }): Promise<BrowseView>;
 }

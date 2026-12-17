@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
-from .domain import BrowseResponse, Health, Method, MethodInfo, SearchResponse
+from .domain import BrowseResponse, BrowseSort, Health, Method, MethodInfo, SearchResponse
 from .services import (
     BrowseService,
     CorpusUnavailable,
@@ -59,9 +59,10 @@ def search(
     q: Annotated[str, Query(min_length=1, max_length=300, description="What you want to build, in your own words")],
     method: Method | None = None,
     k: Annotated[int, Query(ge=1, le=50)] = 10,
+    popular: Annotated[bool, Query(description="mix in stars, forks and PageRank (20% of the score)")] = False,
 ) -> SearchResponse:
     try:
-        return svc.search(q, method, k)
+        return svc.search(q, method, k, popular)
     except IndexUnavailable:
         raise NO_INDEX
     except MethodUnavailable as e:
@@ -78,10 +79,11 @@ def repos(
     min_stars: Annotated[int, Query(ge=0)] = 0,
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=100)] = 24,
+    sort: Annotated[BrowseSort, Query(description="most stars, highest PageRank or best hubs (HITS)")] = "stars",
 ) -> BrowseResponse:
-    """The whole corpus, most stars first: what the app shows when the search box is empty."""
+    """The whole corpus, most stars first unless `sort` says otherwise: what the app shows when the search box is empty."""
     try:
-        return svc.browse(tech or [], lang or [], min_stars, offset, limit)
+        return svc.browse(tech or [], lang or [], min_stars, offset, limit, sort)
     except CorpusUnavailable:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,
                             "The corpus isn't loaded on the server. Run `python -m discovery preprocess`, then restart.")

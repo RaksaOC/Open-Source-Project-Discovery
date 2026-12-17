@@ -3,6 +3,7 @@
   collect     fetch repositories from GitHub into data/raw (list → sample → fetch; resumable)
   preprocess  build data/processed/corpus.parquet (+ cleaning_log.csv)
   technologies  fill the technologies column of an existing corpus (no re-cleaning; indexes stay valid)
+  graph       README links between the repositories -> config/readme_links.csv (needs data/raw/repos.jsonl)
   index       fit every wired-in search method on the corpus and save them to data/index/ (the API loads these)
   search      run one query from the terminal, against data/index/
   pool        build the labelling pool for evaluation
@@ -20,7 +21,7 @@ Examples:
 
 import argparse
 
-COMMANDS = ("collect", "preprocess", "technologies", "index", "search", "pool", "evaluate")
+COMMANDS = ("collect", "preprocess", "technologies", "graph", "index", "search", "pool", "evaluate")
 
 
 def main(argv=None) -> None:
@@ -63,6 +64,21 @@ def main(argv=None) -> None:
         corpus.to_parquet(path, index=False)
         n = int((corpus["technologies"].map(len) > 0).sum())
         print(f"wrote {path}: technologies for {n:,} of {len(corpus):,} repositories")
+        return
+    if args.command == "graph":
+        import pandas as pd
+
+        from discovery.collect.crawler import REPOS, iter_jsonl
+        from discovery.graph.build import LinkGraph, extract_links, write_links
+        raw = PATHS["raw"] / REPOS
+        if not raw.exists():
+            raise SystemExit(f"{raw} is missing: the links are in the raw READMEs (see data/README.md)")
+        ids = pd.read_parquet(PATHS["processed"] / "corpus.parquet", columns=["full_name"])["full_name"].tolist()
+        links = extract_links(iter_jsonl(raw), ids)
+        g = LinkGraph(ids, links)
+        print(f"wrote {write_links(links)}: {len(links):,} links, {g.n_edges:,} between different owners; "
+              f"{int((g.in_degree > 0).sum()):,} of {len(g):,} repositories are linked to")
+        print("highest PageRank:", ", ".join(g.ids[i] for i in (-g.pagerank).argsort()[:5]))
         return
     if args.command == "index":
         import pandas as pd

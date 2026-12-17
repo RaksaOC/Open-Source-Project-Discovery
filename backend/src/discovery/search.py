@@ -21,6 +21,8 @@ On disk (data/index/):
   manifest.json          what was built, from which corpus, with which settings
   ids.json               full_name per row, in corpus order (every method's row order)
   bm25.pkl               the other methods' files arrive as they are wired in
+  links.csv              README links between these repositories (an index without it uses config/readme_links.csv);
+                         PageRank and HITS are computed from it after loading, in milliseconds
 """
 
 from __future__ import annotations
@@ -37,6 +39,7 @@ import numpy as np
 import pandas as pd
 
 from discovery.config import PATHS, load_config
+from discovery.graph.build import Link, LinkGraph, read_links, write_links
 from discovery.preprocess.text import tokenize
 from discovery.rank.base import SearchMethod
 
@@ -81,16 +84,18 @@ def _hybrid(bm25: SearchMethod, semantic: SearchMethod, ids: list[str], s: dict)
 
 class SearchEngine:
     def __init__(self, methods: dict[str, SearchMethod], ids: list[str], manifest: dict,
-                 errors: dict[str, str] | None = None):
+                 errors: dict[str, str] | None = None, graph: LinkGraph | None = None):
         self.methods, self.ids, self.manifest = methods, ids, manifest
+        self.graph = graph or LinkGraph(ids, [])   # who links to whom, PageRank and HITS
         self.errors = {m: "not wired into the engine yet" for m in METHODS if m not in methods} | (errors or {})
         self._row = {d: i for i, d in enumerate(ids)}
 
     # build + save ---------------------------------------------------------------------------------
     @classmethod
     def build(cls, corpus: pd.DataFrame, settings: dict | None = None, semantic: bool = True,
-              log: Callable[[str], None] = print) -> SearchEngine:
-        """Fit every wired method on the corpus. `semantic` is for semantic and hybrid (not wired in yet)."""
+              log: Callable[[str], None] = print, links: list[Link] | None = None) -> SearchEngine:
+        """Fit every wired method on the corpus. `semantic` is for semantic and hybrid (not wired in yet).
+        `links`: README links between repositories; by default the saved ones (config/readme_links.csv)."""
         from discovery.index.boolean import BooleanSearch
         from discovery.rank.bm25 import BM25Ranker
         from discovery.rank.tfidf import TfidfRanker
@@ -113,16 +118,19 @@ class SearchEngine:
             log(f"{name:9} built in {seconds[name]:.1f} s")
         if "semantic" in methods:
             methods["hybrid"] = _hybrid(methods["bm25"], methods["semantic"], ids, s["hybrid"])
+        graph = LinkGraph(ids, read_links() if links is None else links)
+        log(f"graph     {graph.n_edges:,} links")
         manifest = {"format": FORMAT, "built_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                     "corpus_rows": len(ids), "methods": {m: methods[m].params() for m in methods},
-                    "build_seconds": seconds}
+                    "build_seconds": seconds, "graph": {"links": graph.n_edges}}
         errors = {} if semantic else {m: "skipped at build time (--no-semantic)" for m in ("semantic", "hybrid")}
-        return cls(methods, ids, manifest, errors)
+        return cls(methods, ids, manifest, errors, graph)
 
     def save(self, index_dir: str | Path | None = None) -> Path:
         out = Path(index_dir or PATHS["index"])
         out.mkdir(parents=True, exist_ok=True)
         (out / "ids.json").write_text(json.dumps(self.ids))
+        write_links(self.graph.links(), out / "links.csv")
         for name in LEXICAL:
             with open(out / f"{name}.pkl", "wb") as f:
                 pickle.dump(self.methods[name], f, protocol=pickle.HIGHEST_PROTOCOL)
@@ -166,7 +174,9 @@ class SearchEngine:
                 methods["hybrid"] = _hybrid(methods["bm25"], methods["semantic"], ids, s["hybrid"])
             except (OSError, ImportError, ValueError, RuntimeError, KeyError) as e:   # model not cached, no faiss…: lexical still works
                 errors = {m: f"semantic index didn't load: {e}" for m in ("semantic", "hybrid")}
-        return cls(methods, ids, manifest, errors)
+        saved = src / "links.csv"
+        graph = LinkGraph(ids, read_links(saved) if saved.exists() else read_links())
+        return cls(methods, ids, manifest, errors, graph)
 
     @staticmethod
     def _load_semantic(src: Path, ids: list[str], p: dict) -> SearchMethod:

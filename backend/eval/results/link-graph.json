@@ -1,0 +1,91 @@
+{
+  "graph": {
+    "READMEs that link to another repository": 4132,
+    "links to another repository": 549162,
+    "different targets outside the corpus (unfetched)": 279420,
+    "links that stay in the corpus": 4322,
+    "after dropping links to the same owner = edges": 4152,
+    "nodes": 8223,
+    "edges": 4152,
+    "linked to (in-degree > 0)": 816,
+    "link out (out-degree > 0)": 641,
+    "in the graph at all": 1294,
+    "isolated": 6929,
+    "dangling (no outgoing link)": 7582,
+    "largest weak component": 1184,
+    "largest strong component": 33,
+    "highest in-degree": 281,
+    "highest out-degree": 72
+  },
+  "pagerank": {
+    "damping": 0.85,
+    "rounds": 94,
+    "top": [
+      "sindresorhus/awesome",
+      "vinta/awesome-python",
+      "public-apis/public-apis",
+      "ziadoz/awesome-php",
+      "awesome-selfhosted/awesome-selfhosted",
+      "vuejs/awesome-vue",
+      "serhii-londar/open-source-mac-os-apps",
+      "lukasz-madon/awesome-remote-job",
+      "shlomi-noach/awesome-mysql",
+      "ripienaar/free-for-dev"
+    ]
+  },
+  "hits": {
+    "rounds": 18,
+    "authorities": [
+      "sindresorhus/awesome",
+      "awesome-selfhosted/awesome-selfhosted",
+      "vinta/awesome-python",
+      "public-apis/public-apis",
+      "ripienaar/free-for-dev",
+      "avelino/awesome-go",
+      "jaywcjlove/awesome-mac",
+      "practical-tutorials/project-based-learning",
+      "lukasz-madon/awesome-remote-job",
+      "antonmedv/fx"
+    ],
+    "hubs": [
+      "Correia-jpv/fucking-lists",
+      "viktorbezdek/awesome-github-projects",
+      "maheshndev/awesome-repos",
+      "theowenyoung/testtrack",
+      "Correia-jpv/fucking-awesome",
+      "Jai-JAP/starred-repos",
+      "rainmana/awesome-rainmana",
+      "svg153/awesome-stars",
+      "kissgyorgy/my-stars",
+      "noghartt/my-awesome-stars"
+    ]
+  },
+  "spearman": {
+    "PageRank vs stars": 0.36,
+    "authority vs stars": 0.66,
+    "PageRank vs authority": 0.14,
+    "hub vs stars (linking out)": -0.08
+  },
+  "ndcg10_silver": {
+    "relevance only": {
+      "dev": 0.9129,
+      "held_out": 0.7981
+    },
+    "PageRank, weight 0.2": {
+      "dev": 0.9129,
+      "held_out": 0.7987
+    },
+    "HITS authority, weight 0.2": {
+      "dev": 0.871,
+      "held_out": 0.7971
+    },
+    "stars, weight 0.2": {
+      "dev": 0.9133,
+      "held_out": 0.8065
+    },
+    "planned mix, weight 0.2": {
+      "dev": 0.9146,
+      "held_out": 0.8066
+    }
+  }
+}

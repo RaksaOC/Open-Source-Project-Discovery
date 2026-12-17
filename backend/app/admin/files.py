@@ -41,13 +41,13 @@ class FsIndexFiles:
         tmp.write_text(json.dumps({"version": name}))
         tmp.replace(self.root / ACTIVE)            # atomic: a reader sees the old or the new pointer, never half
 
-    def build(self, name: str, corpus: pd.DataFrame, semantic: bool, log) -> dict:
+    def build(self, name: str, corpus: pd.DataFrame, semantic: bool, log, links=None) -> dict:
         out = self.path(name)
         if out.exists():
             shutil.rmtree(out)
         out.mkdir(parents=True)
         corpus.to_parquet(out / "corpus.parquet", index=False)
-        engine = SearchEngine.build(corpus, self.ranking, semantic=semantic, log=log)
+        engine = SearchEngine.build(corpus, self.ranking, semantic=semantic, log=log, links=links)
         engine.save(out)                           # manifest.json is written last: marks the folder complete
         return engine.manifest
 

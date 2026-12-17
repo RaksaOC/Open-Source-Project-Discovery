@@ -6,22 +6,25 @@ import { Select } from "@/components/ui/Select";
 import { ToggleChip } from "@/components/ui/ToggleChip";
 import ui from "@/components/ui/primitives/primitives.module.css";
 import { capitalize } from "@/lib/format";
-import { LEVELS, SORT_OPTIONS, STAR_OPTIONS, type FilterModel } from "@/lib/search/filters";
+import { LEVELS, STAR_OPTIONS, type FilterModel } from "@/lib/search/filters";
 import { techLabel } from "@/domain/search";
 import styles from "./FilterPanel.module.css";
 
-/** The sort and filter controls. Shown in the sidebar on desktop and in the bottom sheet on small screens.
-    Sorting only when the model sorts (search results); browsing the corpus has no query to sort by. */
+/** The sort and filter controls. Shown in the sidebar on desktop and in the bottom sheet on small screens. */
 export function FilterPanel({ f }: { f: FilterModel }) {
   const { filters, facets } = f;
   const levelCount = (l: string) => facets.levels.find(([k]) => k === l)?.[1] ?? 0;
   return (
     <>
-      {f.sort && f.setSort && (
-        <Section title="Sort by">
-          <Select value={f.sort} options={SORT_OPTIONS} onChange={f.setSort} label="Sort results" className={styles.sort} />
-        </Section>
-      )}
+      <Section title="Sort by">
+        <Select value={f.sort} options={f.sortOptions} onChange={f.setSort} label="Sort results" className={styles.sort} />
+        {f.setPopular && (
+          <>
+            <ToggleChip label="Boost popular" on={!!f.popular} onToggle={() => f.setPopular!(!f.popular)} />
+            <p className={styles.hint}>Mixes in stars, forks and PageRank: 20% of the score.</p>
+          </>
+        )}
+      </Section>
       <Section title="Stars">
         <Segmented label="Minimum stars" value={String(filters.minStars)} options={STAR_OPTIONS} onChange={(v) => f.setFilters((x) => ({ ...x, minStars: +v }))} />
       </Section>

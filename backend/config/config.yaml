@@ -90,9 +90,13 @@ ranking:
 
 popularity:
   # final score = relevance_weight * relevance + (1 - relevance_weight) * popularity
-  relevance_weight: 0.8         # TBD
-  weights: {stars: 0.4, forks: 0.2, pagerank: 0.4}   # TBD
-  graph_edges: [shared_contributor, shared_topic, fork_of, readme_link]   # TBD
+  # Optional: the "Popularity" switch in the app, off by default. Planned before we measured it, not tuned: NDCG@10
+  # 0.913 -> 0.915 (dev) and 0.798 -> 0.807 (held out), too little on 9 queries to call it better (notebook 11).
+  relevance_weight: 0.8
+  weights: {stars: 0.4, forks: 0.2, pagerank: 0.4}
+  # Edges: README links only. They have a direction and mean "go and look at this", as links do on the web. The corpus
+  # has no forks; shared topics and contributors have no direction, so PageRank on them only counts neighbours.
+  graph_edges: [readme_link]
 
 evaluation:
   num_queries: 25

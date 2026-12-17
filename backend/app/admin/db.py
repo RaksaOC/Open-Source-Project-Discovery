@@ -4,6 +4,7 @@ Tables (V2 plan):
   slices               a domain × framework search (or an "other" topic), its quota and minimum stars
   repositories         one row per GitHub repository, cleaned by the same rules as V1 (preprocess/pipeline.py)
   repository_slices    which slices found which repository
+  readme_links         the repositories a refetched README links to (older ones: config/readme_links.csv)
   crawl_runs           a batch of jobs started together (discover some slices, refetch a repo, build an index)
   crawl_jobs           the queue: workers take a pending job with SELECT … FOR UPDATE SKIP LOCKED
   index_versions       indexes/vN on disk: building, ready, active, failed
@@ -105,6 +106,13 @@ repository_slices = Table(
     Column("repository_id", Integer, ForeignKey("repositories.id", ondelete="CASCADE"), primary_key=True),
     Column("slice_id", Integer, ForeignKey("slices.id", ondelete="CASCADE"), primary_key=True),
     Column("first_seen_at", Time, nullable=False, default=utcnow),
+)
+
+readme_links = Table(
+    "readme_links", metadata,
+    Column("full_name", String(200), primary_key=True),
+    Column("targets", Json, nullable=False, default=list),       # lowercase owner/name, in the corpus or not
+    Column("fetched_at", Time, nullable=False, default=utcnow),
 )
 
 crawl_runs = Table(

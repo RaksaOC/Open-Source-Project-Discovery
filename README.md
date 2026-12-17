@@ -16,7 +16,7 @@ Group 6 project for *Information Web Retrieval Analytics* (lecturer: Mr. Natt KO
 - **Boolean search** over an inverted index (AND, OR, NOT).
 - **Ranking:** TF-IDF + cosine, BM25, embedding-based semantic search, and BM25 + embedding hybrid.
 - **Query understanding:** functionality, technologies and complexity are pulled out of a natural-language query.
-- **Popularity re-ranking:** stars, forks and PageRank/HITS on a repository graph (shared contributors, topics, forks, README links), plus "related projects".
+- **Link graph:** PageRank and HITS on the README links between repositories (`src/discovery/graph/`, notebook 11). Used for an optional popularity switch (stars, forks, PageRank), for browsing by PageRank or by hubs, and for "related projects".
 - **Evaluation:** 25 labelled queries; P, R, F1, MAP and NDCG for each method.
 - **Interface:** Next.js search page over a FastAPI search API, with method switch and filters. An onboarding tour of the project is already in place.
 

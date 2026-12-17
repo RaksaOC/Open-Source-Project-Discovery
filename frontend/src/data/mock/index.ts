@@ -70,6 +70,7 @@ function toView(r: SampleRepo, extra: Partial<ResultView> = {}): ResultView {
     reasons: [],
     methodScores: null,
     methodRanks: null,
+    links: null, // the sample repositories have no link graph
     related: related(r.full_name),
     ...extra,
   };
@@ -121,6 +122,7 @@ function fakeSearch(query: string, method: Method): Promise<SearchView> {
     source: "preview",
     query,
     method,
+    popular: false,
     parsed: { functionality: parsed.functionality, technologies: parsed.technologies, complexity: parsed.complexity },
     results,
     excluded: parsed.excluded,

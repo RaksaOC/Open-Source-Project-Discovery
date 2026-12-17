@@ -6,6 +6,8 @@ import type { Services } from "@/services/ports";
 import { get } from "./http";
 
 // ---- what the API sends ---------------------------------------------------------------------
+interface LinkDto { cited_by: number; links_to: number; pagerank_rank: number | null; authority_rank: number | null; hub_rank: number | null; cited_by_top: string[] }
+interface RelatedDto { full_name: string; url: string; description: string; stars: number }
 interface ResultDto {
   rank: number;
   full_name: string;
@@ -23,9 +25,12 @@ interface ResultDto {
   score: number;
   matched: string[];
   ranks: Partial<Record<"bm25" | "semantic", number | null>>;
+  links: LinkDto | null;
+  related: RelatedDto[];
+  popularity: number | null;
 }
-interface SearchResponseDto { query: string; method: Method; terms: string[]; results: ResultDto[]; took_ms: number }
-type RepoCardDto = Omit<ResultDto, "rank" | "score" | "matched" | "ranks">;
+interface SearchResponseDto { query: string; method: Method; terms: string[]; results: ResultDto[]; took_ms: number; popular: boolean }
+type RepoCardDto = Omit<ResultDto, "rank" | "score" | "matched" | "ranks" | "popularity">;
 interface BrowseDto { total: number; offset: number; items: RepoCardDto[]; technologies: [string, number][]; languages: [string, number][] }
 interface MethodInfoDto { id: Method; title: string; description: string; available: boolean; reason: string | null; settings: Record<string, unknown> }
 interface HealthDto {
@@ -40,7 +45,8 @@ function result(r: ResultDto, top: number, method: Method): ResultView {
   const reasons = [];
   if (r.matched.length) reasons.push({ label: "Words", text: r.matched.join(", ") });
   if (method === "hybrid") reasons.push({ label: "Found by", text: `BM25 ${rankText(r.ranks.bm25)} · Semantic ${rankText(r.ranks.semantic)}` });
-  reasons.push({ label: `${METHOD_INFO[method].label} score`, text: method === "boolean" ? "matched" : r.score.toFixed(3) });
+  if (r.popularity !== null) reasons.push({ label: "Popularity", text: `${r.popularity.toFixed(2)} of 1, from stars, forks and PageRank (20% of the score)` });
+  reasons.push({ label: r.popularity !== null ? "Final score" : `${METHOD_INFO[method].label} score`, text: method === "boolean" && r.popularity === null ? "matched" : r.score.toFixed(3) });
   return { ...card(r), score: top > 0 ? Math.max(0, r.score / top) : 0, rawScore: r.score, reasons };
 }
 
@@ -63,7 +69,11 @@ function card(r: RepoCardDto): ResultView {
     license: r.license && r.license !== "not specified" && r.license !== "NOASSERTION" ? r.license : undefined,
     methodScores: null,
     methodRanks: null,
-    related: [],
+    links: r.links && {
+      citedBy: r.links.cited_by, linksTo: r.links.links_to, pagerankRank: r.links.pagerank_rank, hubRank: r.links.hub_rank,
+      citedByTop: r.links.cited_by_top,
+    },
+    related: r.related.map((x) => ({ ...x, complexity: "not specified" })),
   };
 }
 
@@ -73,6 +83,7 @@ function searchView(d: SearchResponseDto, tookMs: number): SearchView {
     source: "live",
     query: d.query,
     method: d.method,
+    popular: d.popular,
     // what the shared tokenizer kept: tech names apart, the rest is what the repo should do
     parsed: { functionality: d.terms.filter((t) => !isTech(t)).join(" "), technologies: d.terms.filter(isTech), complexity: null },
     results: d.results.map((r) => result(r, top, d.method)),
@@ -102,14 +113,14 @@ export function createApiServices(): Services {
     search: {
       async search(q, method, opts) {
         const t0 = performance.now();
-        const d = await get<SearchResponseDto>("/search", { q, method, k: 20 }, opts?.signal);
+        const d = await get<SearchResponseDto>("/search", { q, method, k: 20, popular: opts?.popular || undefined }, opts?.signal);
         return searchView(d, Math.round(performance.now() - t0));
       },
       repo: () => undefined,
     },
     browse: {
       async browse(q, opts) {
-        const params = { tech: q.techs, lang: q.langs, min_stars: q.minStars || undefined, offset: q.offset, limit: q.limit };
+        const params = { tech: q.techs, lang: q.langs, min_stars: q.minStars || undefined, sort: q.sort, offset: q.offset, limit: q.limit };
         return browseView(await get<BrowseDto>("/repos", params, opts?.signal));
       },
     },

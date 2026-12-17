@@ -116,9 +116,9 @@ export const STEPS: Step[] = [
     label: "Popularity",
     eyebrow: "Re-ranking",
     title: "Popularity, without burying small projects",
-    lead: "Repositories link to each other through shared contributors, shared topics, forks and README links. PageRank on that graph, plus stars and forks, nudges well-known projects up.",
+    lead: "A README that links to another repository is a vote for it. PageRank on those links, plus stars and forks, can nudge well-known projects up.",
     points: [
-      "Final score = 0.8 × relevance + 0.2 × popularity (weights to be tuned)",
+      "Final score = 0.8 × relevance + 0.2 × popularity, as a switch you turn on",
       "The same graph suggests related projects",
       "Results are reported with and without popularity",
     ],

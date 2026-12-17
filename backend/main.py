@@ -25,7 +25,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.admin.api import router as admin_router
 from app.api import router
 from app.repositories import RepoRepository
-from app.services import BrowseService, HealthService, MethodCatalog, SearchService
+from app.services import BrowseService, HealthService, LinkService, MethodCatalog, SearchService
 from app.settings import Settings
 from discovery.search import SearchEngine
 
@@ -56,7 +56,9 @@ def _serve(app: FastAPI, settings: Settings, engine: SearchEngine | None, repos:
             log.error("corpus not loaded: %s", e)
     catalog = MethodCatalog(engine, settings.default_method)
     s = app.state
-    s.catalog, s.search, s.browse = catalog, SearchService(engine, repos, catalog, settings.max_k), BrowseService(repos)
+    links = LinkService(engine, repos)
+    s.catalog, s.search = catalog, SearchService(engine, repos, catalog, settings.max_k, links)
+    s.browse = BrowseService(repos, links)
     s.health = HealthService(engine, repos, catalog, errors, version)
 
 

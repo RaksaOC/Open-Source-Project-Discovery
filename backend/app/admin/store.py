@@ -15,7 +15,7 @@ from sqlalchemy.engine import Connection, Engine
 from discovery.preprocess.pipeline import CORPUS_COLUMNS
 
 from . import domain as d
-from .db import aware, crawl_jobs, crawl_runs, index_versions, kv, repositories, repository_slices, slices, snapshots, utcnow
+from .db import aware, crawl_jobs, crawl_runs, index_versions, kv, readme_links, repositories, repository_slices, slices, snapshots, utcnow
 
 R, S, RS, J, RUN, V = repositories, slices, repository_slices, crawl_jobs, crawl_runs, index_versions
 DOC_FIELDS = [c for c in CORPUS_COLUMNS if c not in ("found_by", "selected_by")]
@@ -213,6 +213,15 @@ class SqlCorpus:
             seen = c.execute(select(RS.c.slice_id).where(and_(RS.c.repository_id == rid, RS.c.slice_id == slice_id))).first()
             if seen is None:
                 c.execute(insert(RS).values(repository_id=rid, slice_id=slice_id, first_seen_at=utcnow()))
+
+    def set_links(self, full_name: str, targets: list[str]) -> None:
+        with self.engine.begin() as c:
+            c.execute(delete(readme_links).where(readme_links.c.full_name == full_name))
+            c.execute(insert(readme_links).values(full_name=full_name, targets=targets, fetched_at=utcnow()))
+
+    def links(self) -> dict[str, list[str]]:
+        with self.engine.connect() as c:
+            return {r.full_name: list(r.targets) for r in c.execute(select(readme_links))}
 
     def slice_members(self, slice_id: int) -> set[str]:
         with self.engine.connect() as c:

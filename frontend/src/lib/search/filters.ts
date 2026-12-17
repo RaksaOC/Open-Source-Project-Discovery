@@ -1,7 +1,7 @@
 import { useMemo, useState, type Dispatch, type SetStateAction } from "react";
-import type { Facet, ResultView } from "@/domain/search";
+import type { BrowseSort, Facet, ResultView } from "@/domain/search";
 
-export type Sort = "best" | "stars" | "updated";
+export type Sort = "best" | "updated" | BrowseSort;
 export type FilterKey = "levels" | "techs" | "langs";
 
 export interface Filters {
@@ -20,13 +20,20 @@ export const SORT_OPTIONS: { value: Sort; label: string }[] = [
   { value: "updated", label: "Recently updated" },
 ];
 
+/** Browsing has no query, so no best match; the link graph gives two orders of its own. */
+export const BROWSE_SORT_OPTIONS: { value: Sort; label: string }[] = [
+  { value: "stars", label: "Most stars" },
+  { value: "pagerank", label: "Highest PageRank" },
+  { value: "hubs", label: "Best lists (HITS hubs)" },
+];
+
 export const STAR_OPTIONS = [
   { value: "0", label: "Any" },
   { value: "100", label: "100+" },
   { value: "1000", label: "1k+" },
 ];
 
-/** What the filter panel works on. Search results also sort; browsing the corpus (no query) doesn't. */
+/** What the filter panel works on. Search results and browsing sort by different things. */
 export interface FilterModel {
   filters: Filters;
   setFilters: Dispatch<SetStateAction<Filters>>;
@@ -34,14 +41,20 @@ export interface FilterModel {
   facets: { levels: Facet; techs: Facet; langs: Facet };
   active: number;
   clear: () => void;
-  sort?: Sort;
-  setSort?: (s: Sort) => void;
+  sort: Sort;
+  setSort: (s: Sort) => void;
+  sortOptions: { value: Sort; label: string }[]; // the first one is the default
+  /** Search only: mix stars, forks and PageRank into the order (runs on the server). */
+  popular?: boolean;
+  setPopular?: (on: boolean) => void;
 }
 
 export const toggleIn = (f: Filters, key: FilterKey, value: string): Filters => ({
   ...f,
   [key]: f[key].includes(value) ? f[key].filter((x) => x !== value) : [...f[key], value],
 });
+
+export const isSorted = (f: Pick<FilterModel, "sort" | "sortOptions">) => f.sort !== f.sortOptions[0].value;
 
 export const activeCount = (f: Filters) => f.levels.length + f.techs.length + f.langs.length + (f.minStars ? 1 : 0);
 
@@ -85,7 +98,7 @@ export function useResultFilters(results: ResultView[]) {
     setSort("best");
   };
 
-  return { filters, setFilters, sort, setSort, shown, facets, toggle, active, clear };
+  return { filters, setFilters, sort, setSort, sortOptions: SORT_OPTIONS, shown, facets, toggle, active, clear };
 }
 
 export type ResultFilters = ReturnType<typeof useResultFilters>;

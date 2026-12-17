@@ -23,6 +23,7 @@ from pathlib import Path
 
 import numpy as np
 
+from discovery.graph.build import merge_links, read_links, repo_links
 from discovery.preprocess.pipeline import _flatten, clean_records, removed_by
 
 from . import domain as d
@@ -193,6 +194,7 @@ class Worker:
             return {"status": "dropped", "reason": reason}
         doc = {k: _plain(v) for k, v in cleaned.iloc[0].to_dict().items()}
         changed = self.corpus.upsert(doc, item.get("id"), "ok")
+        self.corpus.set_links(name, sorted(repo_links(details.get("readme") or "")))     # cleaning drops them
         if slice_id := job.payload.get("slice_id"):
             self.corpus.link(name, slice_id)
         repo = self.corpus.repo(name)
@@ -213,7 +215,8 @@ class Worker:
                 self.log(f"  {name}: {msg}")
                 self.beat(force=True)
 
-            manifest = self.indexes.build(name, corpus, semantic, log)
+            links = merge_links(read_links(), self.corpus.links())     # V1's links, newer where we refetched
+            manifest = self.indexes.build(name, corpus, semantic, log, links)
             answered = self.indexes.smoke(name, self.queries, semantic)
             required = LEXICAL + (["semantic", "hybrid"] if semantic else [])
             validation = d.validate(len(corpus), manifest["corpus_rows"], answered, required)

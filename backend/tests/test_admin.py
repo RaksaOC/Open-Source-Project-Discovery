@@ -301,3 +301,22 @@ def test_add_a_domain_framework_or_topic(env):
     with TestClient(create_app(settings)) as c:
         r = c.post("/api/admin/axes", json={"axis": "framework", "name": "django", "discover": False})
         assert r.status_code == 201 and len(r.json()["slices"]) == 4 and r.json()["run_id"] is None
+
+
+def test_fetched_readme_links_reach_the_next_version(env):
+    settings, admin, worker, gh = env
+    details = gh.details
+    gh.details = lambda name: details(name) | {"readme": readme("recipe planner") + "\nSee https://github.com/Acme/Stockroom."}
+    admin.corpus.add_slice("recipe planner", "flask", 5, 3, discover=True)
+    drain(worker)
+    assert admin.corpus_store.links() and all(t == ["acme/stockroom"] for t in admin.corpus_store.links().values())
+    n = len(admin.corpus_store.links())
+    admin.corpus_store.set_links("cook/r1", ["acme/pos"])                                   # a refetch replaces, not adds
+    admin.corpus_store.set_links("cook/r1", [])
+    assert admin.corpus_store.links()["cook/r1"] == []
+
+    v, _ = admin.release.build(semantic=False)
+    drain(worker)
+    graph = SearchEngine.load(admin.indexes.path(v.name), semantic=False).graph
+    ok = set(admin.corpus_store.export()["full_name"]) - {"cook/r1"}
+    assert set(graph.cited_by("acme/stockroom")) == {s for s in admin.corpus_store.links() if s in ok} and n >= 1

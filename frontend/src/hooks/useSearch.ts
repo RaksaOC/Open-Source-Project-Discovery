@@ -28,14 +28,15 @@ function readUrl() {
   const u = new URLSearchParams(window.location.search);
   const m = u.get("m");
   const q = u.get("q") ?? "";
-  return { q, method: isMethod(m) ? m : null, all: !q && u.has("all") };
+  return { q, method: isMethod(m) ? m : null, popular: u.get("p") === "1", all: !q && u.has("all") };
 }
 
-/** "/" start screen · "/?all" the whole corpus · "/?q=…&m=…" a search */
-function writeUrl(q: string, method: Method, replace: boolean, all = false) {
+/** "/" start screen · "/?all" the whole corpus · "/?q=…&m=…" a search (&p=1 with popularity) */
+function writeUrl(q: string, method: Method, popular: boolean, replace: boolean, all = false) {
   const u = new URLSearchParams();
   if (q) u.set("q", q);
   if (q) u.set("m", method);
+  if (q && popular) u.set("p", "1");
   const url = q ? `/?${u}` : all ? "/?all" : "/";
   if (replace) history.replaceState(null, "", url);
   else history.pushState(null, "", url);
@@ -57,6 +58,7 @@ export function useSearch() {
   const [query, setQuery] = useState("");
   const [browsing, setBrowsing] = useState(false); // no query, showing the whole corpus
   const [method, setMethodState] = useState<Method>(DEFAULT_METHOD);
+  const [popular, setPopularState] = useState(false); // mix stars, forks and PageRank into the order
   const [source, setSourceState] = useState<DataSource>(DEFAULT_SOURCE);
   const [res, setRes] = useState<SearchView | null>(null);
   const [error, setError] = useState<SearchError | null>(null);
@@ -66,12 +68,12 @@ export function useSearch() {
   const current = useRef({ query: "", browsing: false });
   current.current = { query, browsing };
 
-  const run = useCallback(async (q: string, m: Method, src: DataSource) => {
+  const run = useCallback(async (q: string, m: Method, pop: boolean, src: DataSource) => {
     const id = ++request.current;
     setLoading(true);
     setError(null);
     try {
-      const r = await servicesFor(src).search.search(q, m);
+      const r = await servicesFor(src).search.search(q, m, { popular: pop });
       if (id === request.current) setRes(r);
     } catch (e) {
       if (id !== request.current) return;
@@ -93,7 +95,8 @@ export function useSearch() {
       setQuery(u.q);
       setBrowsing(u.all);
       setMethodState(m);
-      if (u.q) run(u.q, m, readSource());
+      setPopularState(u.popular);
+      if (u.q) run(u.q, m, u.popular, readSource());
       else {
         request.current++;
         setRes(null);
@@ -120,7 +123,7 @@ export function useSearch() {
     setRes(null);
     setError(null);
     setLoading(false);
-    writeUrl("", method, replace, true);
+    writeUrl("", method, popular, replace, true);
     window.scrollTo({ top: 0 });
   };
 
@@ -132,8 +135,8 @@ export function useSearch() {
     setQuery(t);
     setBrowsing(false);
     setRes(null);
-    writeUrl(t, method, replace);
-    run(t, method, source);
+    writeUrl(t, method, popular, replace);
+    run(t, method, popular, source);
     window.scrollTo({ top: 0 });
   };
 
@@ -149,16 +152,23 @@ export function useSearch() {
       if (!t) return browse(true);
       setQuery(t);
       setBrowsing(false);
-      writeUrl(t, method, true);
-      run(t, method, source);
+      writeUrl(t, method, popular, true);
+      run(t, method, popular, source);
     }, TYPE_DELAY);
   };
 
     const setMethod = (m: Method) => {
     setMethodState(m);
     if (!query) return;
-    writeUrl(query, m, true);
-    run(query, m, source);
+    writeUrl(query, m, popular, true);
+    run(query, m, popular, source);
+  };
+
+  const setPopular = (on: boolean) => {
+    setPopularState(on);
+    if (!query) return;
+    writeUrl(query, method, on, true);
+    run(query, method, on, source);
   };
 
   const setSource = (src: DataSource) => {
@@ -168,7 +178,7 @@ export function useSearch() {
     } catch {}
     if (query) {
       setRes(null);
-      run(query, method, src);
+      run(query, method, popular, src);
     }
   };
 
@@ -181,10 +191,10 @@ export function useSearch() {
     setRes(null);
     setError(null);
     setLoading(false);
-    writeUrl("", method, false);
+    writeUrl("", method, popular, false);
   };
 
-  return { ready, input, setInput, type, query, browsing, browse: () => browse(), method, setMethod, source, setSource, res, error, loading, submit: (q: string) => submit(q), reset };
+  return { ready, input, setInput, type, query, browsing, browse: () => browse(), method, setMethod, popular, setPopular, source, setSource, res, error, loading, submit: (q: string) => submit(q), reset };
 }
 
 export type SearchState = ReturnType<typeof useSearch>;

@@ -138,3 +138,57 @@ def test_browse_filters_and_pages(client):
     r = client.get("/api/repos", params={"tech": "django"}).json()
     assert r["total"] == 0 and dict(r["technologies"]) == {"django": 0}   # a chosen filter stays visible
     assert client.get("/api/repos", params={"limit": 0}).status_code == 422
+
+
+# ---- link graph and popularity ------------------------------------------------------------------------
+@pytest.fixture(scope="module")
+def linked(corpus, tmp_path_factory):
+    """The same corpus with three README links: chat is the most linked-to, stockroom links the most."""
+    df, path = corpus
+    df = df.assign(full_name=["a/stockroom", "b/pos", "c/school", "d/chat"])
+    path = tmp_path_factory.mktemp("linked") / "corpus.parquet"
+    df.to_parquet(path)
+    links = [("a/stockroom", "d/chat"), ("b/pos", "d/chat"), ("a/stockroom", "c/school")]
+    index = tmp_path_factory.mktemp("linked-index")
+    SearchEngine.build(df, semantic=False, log=lambda _: None, links=links).save(index)
+    app = create_app(Settings(index_dir=index, corpus_path=path, semantic=False, database_url=None,
+                              indexes_dir=index.parent / "no-indexes"))
+    with TestClient(app) as c:
+        yield c
+
+
+def test_results_say_who_links_to_them(linked):
+    r = linked.get("/api/search", params={"q": "chat flutter", "method": "bm25"}).json()
+    top = r["results"][0]
+    assert not r["popular"] and top["popularity"] is None
+    assert top["links"] == {"cited_by": 2, "links_to": 0, "pagerank_rank": 1, "authority_rank": 1, "hub_rank": None,
+                            "cited_by_top": ["a/stockroom", "b/pos"]}
+    assert {x["full_name"] for x in top["related"]} == {"a/stockroom", "b/pos", "c/school"}
+
+
+def test_popular_changes_the_score_not_the_matches(linked):
+    q = {"q": "app small shop management", "method": "bm25"}
+    plain = linked.get("/api/search", params=q).json()["results"]
+    mixed = linked.get("/api/search", params=q | {"popular": True}).json()
+    assert mixed["popular"] and {r["full_name"] for r in mixed["results"]} == {r["full_name"] for r in plain}
+    assert all(0 <= r["popularity"] <= 1 and 0 <= r["score"] <= 1 for r in mixed["results"])
+    scores = [r["score"] for r in mixed["results"]]
+    assert scores == sorted(scores, reverse=True) and [r["rank"] for r in mixed["results"]] == list(range(1, len(plain) + 1))
+
+
+def test_browse_sorts_by_the_graph(linked):
+    names = lambda **p: [x["full_name"] for x in linked.get("/api/repos", params=p).json()["items"]]
+    assert names() == ["a/stockroom", "b/pos", "c/school", "d/chat"]                 # stars
+    assert names(sort="pagerank") == ["d/chat", "c/school"]                           # only repositories with links
+    assert names(sort="hubs") == ["a/stockroom", "b/pos"]
+    assert names(sort="hubs", lang="TypeScript", min_stars=20) == ["a/stockroom"]
+    assert linked.get("/api/repos", params={"sort": "magic"}).status_code == 422
+
+
+def test_index_without_links_uses_the_saved_ones(client, linked, corpus, tmp_path):
+    built = SearchEngine.build(corpus[0], semantic=False, log=lambda _: None, links=[("acme/pos", "x/y")])
+    assert built.manifest["graph"] == {"links": 0}
+    out = built.save(tmp_path)
+    (out / "links.csv").unlink()                                                      # an index from before the graph
+    assert SearchEngine.load(out, semantic=False).graph.n_edges == 0                  # none of these repositories is in it
+    assert client.get("/api/search", params={"q": "chat"}).json()["results"][0]["links"] is None

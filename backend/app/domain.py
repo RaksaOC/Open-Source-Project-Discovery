@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 Method = Literal["boolean", "tfidf", "bm25", "semantic", "hybrid"]
+BrowseSort = Literal["stars", "pagerank", "hubs"]
 METHOD_ORDER: list[Method] = ["hybrid", "bm25", "semantic", "tfidf", "boolean"]   # the frontend's tab order
 FALLBACK_METHOD: Method = "bm25"   # used when the preferred default (hybrid) isn't loaded
 
@@ -32,6 +33,24 @@ class MethodInfo(BaseModel):
     settings: dict
 
 
+class LinkInfo(BaseModel):
+    """A repository's place in the README link graph. Ranks: 1 = best, None = no link to judge by."""
+    cited_by: int                  # READMEs in the corpus that link to it
+    links_to: int                  # repositories in the corpus its README links to
+    pagerank_rank: int | None
+    authority_rank: int | None     # HITS: good lists link to it
+    hub_rank: int | None           # HITS: it links to good repositories (a curated list)
+    cited_by_top: list[str]        # the most important READMEs that link to it
+
+
+class RelatedRepo(BaseModel):
+    """A neighbour in the link graph: linked directly, or listed next to it in the same README."""
+    full_name: str
+    url: str
+    description: str
+    stars: int
+
+
 class Result(BaseModel):
     rank: int
     full_name: str
@@ -49,6 +68,9 @@ class Result(BaseModel):
     score: float                   # the method's own score: only comparable within one method
     matched: list[str]             # query words found in the repository
     ranks: dict[str, int | None]   # hybrid: rank in the BM25 and semantic top 50 (None = not in it)
+    links: LinkInfo | None         # None: no README link to or from it in the corpus
+    related: list[RelatedRepo]
+    popularity: float | None       # 0..1, only when the search asked for popularity (score is then the mix)
 
 
 class SearchResponse(BaseModel):
@@ -57,6 +79,7 @@ class SearchResponse(BaseModel):
     terms: list[str]               # the query after the shared tokenizer: what every method actually matches
     results: list[Result]
     took_ms: float
+    popular: bool                  # re-ranked with stars, forks and PageRank
 
 
 
@@ -74,12 +97,14 @@ class RepoCard(BaseModel):
     stars: int
     forks: int
     pushed_at: str
+    links: LinkInfo | None
+    related: list[RelatedRepo]
 
 
 class BrowseResponse(BaseModel):
     total: int                     # repositories that pass the filters
     offset: int
-    items: list[RepoCard]          # most stars first
+    items: list[RepoCard]          # in the order asked for: most stars first by default
     technologies: list[tuple[str, int]]   # every technology in the filtered set, with its count
     languages: list[tuple[str, int]]      # every language, counted with the other filters applied
 

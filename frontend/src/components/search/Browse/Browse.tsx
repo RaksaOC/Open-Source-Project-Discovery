@@ -17,7 +17,7 @@ import { EmptyState, ErrorState } from "../ResultStates";
 import layout from "../Results/Results.module.css";
 import styles from "./Browse.module.css";
 
-/** The whole corpus, when the search box is empty: no ranking, so no method tabs, scores or sorting; filters only. */
+/** The whole corpus, when the search box is empty: no query, so no method tabs or scores; filters, and sorting by stars or links. */
 export function Browse({ search }: { search: SearchState }) {
   const b = useBrowse(search.source);
   const [sheet, setSheet] = useState(false);
@@ -41,7 +41,7 @@ export function Browse({ search }: { search: SearchState }) {
         <FilterSidebar f={b.model} busy={b.total === null} />
         <section className={layout.main}>
           <div className={styles.mobileBar}>
-            <FilterButton label="Filter" count={b.model.active} onClick={() => setSheet(true)} />
+            <FilterButton count={b.model.active + (b.model.sort !== "stars" ? 1 : 0)} onClick={() => setSheet(true)} />
           </div>
 
           {b.error ? (

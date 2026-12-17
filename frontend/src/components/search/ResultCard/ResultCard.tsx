@@ -68,6 +68,8 @@ export function ResultCard({ r, rank, method, stems = NO_STEMS, wantTech = [], w
         )}
         <span>★ {compact(r.stars)}</span>
         <span>⑂ {compact(r.forks)}</span>
+        {!!r.links?.citedBy && <span title="READMEs in the corpus that link to it">↗ linked from {r.links.citedBy}</span>}
+        {!r.links?.citedBy && !!r.links?.linksTo && <span title="Repositories in the corpus its README links to">↗ links to {r.links.linksTo}</span>}
         {r.updated && <span>Updated {monthYear(r.updated)}</span>}
         {r.license && <span className={styles.wide}>{r.license}</span>}
       </div>

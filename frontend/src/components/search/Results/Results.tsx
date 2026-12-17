@@ -21,7 +21,7 @@ import styles from "./Results.module.css";
     so the filters reset here when the query changes. */
 export function Results({ search, onOpenRepo }: { search: SearchState; onOpenRepo: (name: string) => void }) {
   const { res, error, loading, method } = search;
-  const f = useResultFilters(res?.results ?? []);
+  const f = { ...useResultFilters(res?.results ?? []), popular: search.popular, setPopular: search.setPopular };
   const [sheet, setSheet] = useState(false);
   const stems = useMemo(() => new Set(res?.highlight ?? []), [res]);
   const methods = useMethods(search.source);
@@ -43,7 +43,7 @@ export function Results({ search, onOpenRepo }: { search: SearchState; onOpenRep
               {res ? (
                 <>
                   <b>{f.shown.length}</b> {f.shown.length === 1 ? "repository" : "repositories"}
-                  {f.active > 0 && ` of ${res.results.length}`} <span className={ui.muted}>· {(res.tookMs / 1000).toFixed(3)} s</span>
+                  {f.active > 0 && ` of ${res.results.length}`} <span className={ui.muted}>· {(res.tookMs / 1000).toFixed(3)} s{res.popular && " · popularity on"}</span>
                 </>
               ) : error ? null : (
                 <span className={ui.muted}>Searching…</span>

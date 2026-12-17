@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { REPOS } from "@/content/demo";
 import s from "./scenes.module.css";
 
-type Edge = { a: number; b: number; kind: "contrib" | "topic" | "fork" | "link" };
+type Edge = { a: number; b: number }; // a's README links to b
 const NODES = [
   { x: 120, y: 95, pr: 1.0, label: "erp-suite" },
   { x: 250, y: 58, pr: 0.8, label: "inventory-mgmt-pg" },
@@ -18,18 +18,17 @@ const NODES = [
   { x: 270, y: 255, pr: 0.2 },
 ];
 const EDGES: Edge[] = [
-  { a: 0, b: 1, kind: "contrib" },
-  { a: 0, b: 2, kind: "topic" },
-  { a: 0, b: 3, kind: "link" },
-  { a: 1, b: 4, kind: "fork" },
-  { a: 5, b: 0, kind: "fork" },
-  { a: 3, b: 4, kind: "topic" },
-  { a: 2, b: 7, kind: "topic" },
-  { a: 4, b: 6, kind: "contrib" },
-  { a: 3, b: 8, kind: "link" },
-  { a: 1, b: 3, kind: "contrib" },
+  { a: 0, b: 1 },
+  { a: 0, b: 2 },
+  { a: 0, b: 3 },
+  { a: 1, b: 4 },
+  { a: 5, b: 0 },
+  { a: 3, b: 4 },
+  { a: 2, b: 7 },
+  { a: 4, b: 6 },
+  { a: 3, b: 8 },
+  { a: 1, b: 3 },
 ];
-const DASH = { contrib: undefined, topic: "4 4", fork: "1 0", link: "1.5 4" };
 
 const ROWS = [
   { id: "starter", rel: 0.86, pop: 0.35 },
@@ -60,7 +59,7 @@ export function PopularityScene() {
               const B = NODES[e.b];
               return (
                 <g key={i}>
-                  <line x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke="var(--ctl)" strokeWidth={1.3} strokeDasharray={DASH[e.kind]} />
+                  <line x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke="var(--ctl)" strokeWidth={1.3} />
                   <motion.circle r={2.6} fill="var(--accent)" initial={{ cx: A.x, cy: A.y, opacity: 0 }} animate={{ cx: [A.x, B.x], cy: [A.y, B.y], opacity: [0, 1, 0] }} transition={{ duration: 1.8, repeat: Infinity, delay: i * 0.35, repeatDelay: 1.2 }} />
                 </g>
               );
@@ -77,10 +76,7 @@ export function PopularityScene() {
             ))}
           </svg>
           <div className={s.legend}>
-            <span>— contributor</span>
-            <span>- - topic</span>
-            <span>━ fork</span>
-            <span>··· README link</span>
+            <span>— a README links to the other repository</span>
           </div>
         </div>
 

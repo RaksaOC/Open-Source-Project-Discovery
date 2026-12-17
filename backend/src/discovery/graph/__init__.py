@@ -1,1 +1,1 @@
-"""Step 5: repository graph and centrality (PageRank, HITS)."""
+"""Step 5: the repository link graph and its centrality scores (PageRank, HITS)."""
