@@ -247,6 +247,10 @@ def test_admin_routes(env):
         assert c.post(f"/api/admin/jobs/{jobs['items'][0]['id']}/cancel").status_code == 204
         repos = c.get("/api/admin/repos", params={"q": "school"}).json()
         assert repos["total"] == 1 and repos["items"][0]["slices"] == ["school management × laravel"]
+        detail = c.get("/api/admin/repos/acme/school").json()                 # what the side panel shows
+        assert detail["slices"] == ["school management × laravel"] and detail["forks"] == 1 and detail["license"] == "MIT"
+        assert detail["url"] == "https://github.com/acme/school" and detail["links"] is None and detail["related"] == []
+        assert c.get("/api/admin/repos/no/body").status_code == 404
         assert c.patch("/api/admin/repos/acme/school", json={"excluded": True}).json()["status"] == "excluded"
         assert c.post("/api/admin/repos/acme/school/refetch").status_code == 202
         assert c.get("/api/admin/snapshots/nope/download").status_code == 404

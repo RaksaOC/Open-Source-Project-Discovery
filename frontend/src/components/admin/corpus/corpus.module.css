@@ -90,6 +90,20 @@
 .repoName:hover {
   text-decoration: underline;
 }
+.repoOpen {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.clickRow {
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.clickRow:hover {
+  background: var(--faint);
+}
 .desc {
   color: var(--muted);
   font-size: 0.78rem;

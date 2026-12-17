@@ -1,13 +1,13 @@
 /* The real backend: FastAPI (backend/app/api.py), reached through Next's /api rewrite.
    The DTO types mirror backend/app/domain.py; the mappers turn them into the frontend's domain types. */
-import { isTech, METHOD_INFO, type BrowseView, type Health, type Method, type MethodStatus, type ResultView, type SearchView } from "@/domain/search";
+import { isTech, METHOD_INFO, type BrowseView, type Health, type LinkView, type Method, type MethodStatus, type RelatedRepo, type ResultView, type SearchView } from "@/domain/search";
 import { stemWord } from "@/lib/search/text";
 import type { Services } from "@/services/ports";
 import { get } from "./http";
 
 // ---- what the API sends ---------------------------------------------------------------------
-interface LinkDto { cited_by: number; links_to: number; pagerank_rank: number | null; authority_rank: number | null; hub_rank: number | null; cited_by_top: string[] }
-interface RelatedDto { full_name: string; url: string; description: string; stars: number }
+export interface LinkDto { cited_by: number; links_to: number; pagerank_rank: number | null; authority_rank: number | null; hub_rank: number | null; cited_by_top: string[] }
+export interface RelatedDto { full_name: string; url: string; description: string; stars: number }
 interface ResultDto {
   rank: number;
   full_name: string;
@@ -50,6 +50,10 @@ function result(r: ResultDto, top: number, method: Method): ResultView {
   return { ...card(r), score: top > 0 ? Math.max(0, r.score / top) : 0, rawScore: r.score, reasons };
 }
 
+export const linkView = (l: LinkDto | null): LinkView | null =>
+  l && { citedBy: l.cited_by, linksTo: l.links_to, pagerankRank: l.pagerank_rank, hubRank: l.hub_rank, citedByTop: l.cited_by_top };
+export const relatedView = (x: RelatedDto): RelatedRepo => ({ ...x, complexity: "not specified" });
+
 /** The fields every repository has, ranked or not. */
 function card(r: RepoCardDto): ResultView {
   return {
@@ -69,11 +73,8 @@ function card(r: RepoCardDto): ResultView {
     license: r.license && r.license !== "not specified" && r.license !== "NOASSERTION" ? r.license : undefined,
     methodScores: null,
     methodRanks: null,
-    links: r.links && {
-      citedBy: r.links.cited_by, linksTo: r.links.links_to, pagerankRank: r.links.pagerank_rank, hubRank: r.links.hub_rank,
-      citedByTop: r.links.cited_by_top,
-    },
-    related: r.related.map((x) => ({ ...x, complexity: "not specified" })),
+    links: linkView(r.links),
+    related: r.related.map(relatedView),
   };
 }
 

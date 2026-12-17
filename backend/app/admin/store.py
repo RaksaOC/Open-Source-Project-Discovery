@@ -157,6 +157,14 @@ class SqlCorpus:
             r = c.execute(select(R).where(R.c.full_name == full_name)).first()
             return None if r is None else self._repo(r, self._names_of(c, [r.id]).get(r.id, []))
 
+    def repo_detail(self, full_name: str) -> d.RepoDetail | None:
+        with self.engine.connect() as c:
+            r = c.execute(select(R).where(R.c.full_name == full_name)).first()
+            if r is None:
+                return None
+            return d.RepoDetail(repo=self._repo(r, self._names_of(c, [r.id]).get(r.id, [])), url=r.url, forks=r.forks,
+                                license=r.license, topics=list(r.topics or []), technologies=list(r.technologies or []))
+
     def known(self, items: list[tuple[int | None, str]]) -> dict[str, tuple[str, str]]:
         """Which of these search results we already have (by GitHub id, else by name): name -> (status, pushed_at)."""
         if not items:

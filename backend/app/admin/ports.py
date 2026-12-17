@@ -15,7 +15,7 @@ from typing import Protocol
 
 import pandas as pd
 
-from .domain import Job, Repo, Run, Slice, Snapshot, Version
+from .domain import Job, Repo, RepoDetail, Run, Slice, Snapshot, Version
 
 
 class Corpus(Protocol):
@@ -32,6 +32,7 @@ class Corpus(Protocol):
     def counts(self) -> dict[str, int]: ...                    # ok / excluded / dropped / multi_slice
     def repos(self, q: str, status: str | None, slice_id: int | None, offset: int, limit: int) -> tuple[int, list[Repo]]: ...
     def repo(self, full_name: str) -> Repo | None: ...
+    def repo_detail(self, full_name: str) -> RepoDetail | None: ...
     def known(self, items: list[tuple[int | None, str]]) -> dict[str, tuple[str, str]]: ...  # search name -> (status, pushed_at); "orphaned" = dropped when its slices went
     def upsert(self, doc: dict, github_id: int | None, status: str, drop_reason: str | None = None) -> bool: ...
     def link(self, full_name: str, slice_id: int) -> None: ...

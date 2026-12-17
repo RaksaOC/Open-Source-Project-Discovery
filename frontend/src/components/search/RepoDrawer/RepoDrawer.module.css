@@ -131,7 +131,7 @@
   border-radius: var(--r-in);
   background: var(--line);
 }
-.reasons div {
+.reasons > div {
   display: grid;
   grid-template-columns: 96px minmax(0, 1fr);
   gap: 12px;
@@ -226,6 +226,10 @@
   font-size: 0.74rem;
   color: var(--muted);
 }
+.actions.actions {
+  justify-content: flex-start;
+  margin-top: 12px;
+}
 .related {
   display: grid;
   gap: 8px;
@@ -262,7 +266,7 @@
   margin-top: 14px;
 }
 @media (max-width: 560px) {
-  .reasons div {
+  .reasons > div {
     grid-template-columns: minmax(0, 1fr);
     gap: 2px;
   }

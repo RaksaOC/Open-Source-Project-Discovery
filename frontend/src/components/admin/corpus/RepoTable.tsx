@@ -1,7 +1,8 @@
 "use client";
 
+import { AnimatePresence, MotionConfig } from "motion/react";
 import { useEffect, useRef, useState } from "react";
-import { useUrlChoice, useUrlInt, useUrlParam, writeParams } from "@/hooks/admin/useUrlParam";
+import { useUrlChoice, useUrlInt, useUrlParam, useUrlSheet, writeParams } from "@/hooks/admin/useUrlParam";
 import type { RepoStatus } from "@/domain/admin";
 import { useAction } from "@/hooks/admin/useAction";
 import { useResource } from "@/hooks/admin/useResource";
@@ -10,6 +11,8 @@ import { cx } from "@/lib/cx";
 import { adminServices } from "@/services";
 import { Segmented } from "@/components/ui/Segmented/Segmented";
 import { Empty, LoadState, Notice, Pager, Panel, Pill, SkeletonTable, Stale, firstLoad, styles as s } from "../ui";
+import { AdminRepoDrawer } from "./AdminRepoDrawer";
+import { RepoActions } from "./RepoActions";
 import m from "./corpus.module.css";
 
 const api = adminServices.corpus;
@@ -24,7 +27,8 @@ const FILTERS: { value: Filter; label: string }[] = [
 ];
 
 /** Every repository the admin knows about, most stars first: search, filter, exclude, refetch.
-    The search, filter and page live in the URL (?q=…&status=…&page=…), replaced as they change, as on search. */
+    A click on a row opens the repository in the search page's panel. The search, filter, page and open repository
+    live in the URL (?q=…&status=…&page=…&repo=…). */
 export function RepoTable({ onChanged }: { onChanged: () => void }) {
   const q = useUrlParam("q") ?? "";
   const filter = useUrlChoice<Filter>("status", ["all", "ok", "excluded", "dropped"]);
@@ -32,6 +36,7 @@ export function RepoTable({ onChanged }: { onChanged: () => void }) {
   const [text, setText] = useState(q);
   const typed = useRef(q);
   const action = useAction();
+  const open = useUrlSheet("repo");
 
   // the box follows the URL (first load, Back/Forward) unless the change came from typing in it
   useEffect(() => {
@@ -55,6 +60,7 @@ export function RepoTable({ onChanged }: { onChanged: () => void }) {
   };
 
   return (
+    <>
     <Panel id="repos" title="Repositories" aside={repos.data && <span className={s.cap}>{int(repos.data.total)} match</span>}>
       <div className={s.toolbar}>
         <input className={s.input} type="search" value={text} onChange={(e) => {
@@ -82,11 +88,9 @@ export function RepoTable({ onChanged }: { onChanged: () => void }) {
           </thead>
           <tbody>
             {repos.data?.items.map((r) => (
-              <tr key={r.fullName}>
+              <tr key={r.fullName} className={m.clickRow} onClick={() => open.open(r.fullName)}>
                 <td>
-                  <a className={m.repoName} href={`https://github.com/${r.fullName}`} target="_blank" rel="noreferrer">
-                    {r.fullName}
-                  </a>
+                  <button type="button" className={cx(m.repoName, m.repoOpen)}>{r.fullName}</button>
                   {r.description && <div className={m.desc}>{r.description}</div>}
                 </td>
                 <td className={s.cap} title={r.slices.join("\n")}>
@@ -100,19 +104,9 @@ export function RepoTable({ onChanged }: { onChanged: () => void }) {
                   <Pill status={r.status} label={r.status === "ok" ? "in corpus" : r.status} />
                   {r.dropReason && r.status !== "ok" && <div className={s.cap}>{r.dropReason}</div>}
                 </td>
-                <td>
+                <td onClick={(e) => e.stopPropagation()}>
                   <div className={s.rowActions}>
-                    <button type="button" className={cx(s.btn, s.sm)} disabled={action.busy !== null}
-                      onClick={() => action.run(`f:${r.fullName}`, () => api.refetch(r.fullName), (id) => `Refetch of ${r.fullName} queued (run #${id}).`, after)}>
-                      Refetch
-                    </button>
-                    {r.status !== "dropped" && (
-                      <button type="button" className={cx(s.btn, s.sm)} disabled={action.busy !== null}
-                        onClick={() => action.run(`x:${r.fullName}`, () => api.setExcluded(r.fullName, r.status === "ok"),
-                          (x) => (x.status === "excluded" ? `${x.fullName} excluded. It leaves search at the next release.` : `${x.fullName} is back in the corpus.`), after)}>
-                        {r.status === "ok" ? "Exclude" : "Include"}
-                      </button>
-                    )}
+                    <RepoActions repo={r} action={action} onChanged={after} />
                   </div>
                 </td>
               </tr>
@@ -132,5 +126,14 @@ export function RepoTable({ onChanged }: { onChanged: () => void }) {
       {repos.data && <Pager total={repos.data.total} offset={offset} limit={LIMIT} onPage={(o) => writeParams({ page: o / LIMIT + 1 === 1 ? null : o / LIMIT + 1 })} />}
       </Stale>
     </Panel>
+    <MotionConfig reducedMotion="user">
+      <AnimatePresence>
+        {open.value && (
+          <AdminRepoDrawer key="repo" name={open.value} row={repos.data?.items.find((r) => r.fullName === open.value)} action={action}
+            onChanged={after} onOpen={open.open} onClose={open.close} />
+        )}
+      </AnimatePresence>
+    </MotionConfig>
+    </>
   );
 }

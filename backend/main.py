@@ -56,7 +56,7 @@ def _serve(app: FastAPI, settings: Settings, engine: SearchEngine | None, repos:
             log.error("corpus not loaded: %s", e)
     catalog = MethodCatalog(engine, settings.default_method)
     s = app.state
-    links = LinkService(engine, repos)
+    s.links = links = LinkService(engine, repos)
     s.catalog, s.search = catalog, SearchService(engine, repos, catalog, settings.max_k, links)
     s.browse = BrowseService(repos, links)
     s.health = HealthService(engine, repos, catalog, errors, version)

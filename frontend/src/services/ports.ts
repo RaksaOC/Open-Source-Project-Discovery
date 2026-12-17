@@ -1,7 +1,7 @@
 /* Ports: what the UI needs from "the backend", as interfaces. Components and hooks only use these,
    so the preview data (src/data/mock) and the real API (src/data/api) are interchangeable. */
 import type {
-  Axis, CorpusSummary, Job, JobQuery, NewAxis, NewSlice, Page, PipelineSummary, ReleaseSummary, Repo, RepoQuery, Slice, SliceStatus, Snapshot, Version,
+  Axis, CorpusSummary, Job, JobQuery, NewAxis, NewSlice, Page, PipelineSummary, ReleaseSummary, Repo, RepoDetail, RepoQuery, Slice, SliceStatus, Snapshot, Version,
 } from "@/domain/admin";
 import type { BrowseQuery, BrowseView, DataSource, Health, Method, MethodStatus, ResultView, SearchView } from "@/domain/search";
 
@@ -47,6 +47,7 @@ export interface CorpusAdmin {
   /** Delete every slice that uses it; repos no other slice found leave search at the next release. */
   deleteAxis(axis: Axis, name: string): Promise<{ slices: number; dropped: number }>;
   repos(q: RepoQuery, opts?: { signal?: AbortSignal }): Promise<Page<Repo>>;
+  repo(fullName: string, opts?: { signal?: AbortSignal }): Promise<RepoDetail>;
   setExcluded(fullName: string, excluded: boolean): Promise<Repo>;
   refetch(fullName: string): Promise<number>;
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import type { DataSource, Method } from "@/domain/search";
 import { cx } from "@/lib/cx";
 import { capitalize, compact, monthYear } from "@/lib/format";
@@ -21,10 +21,14 @@ interface RepoDrawerProps {
   source: DataSource;
   onClose: () => void;
   onOpen: (name: string) => void;
+  /** Related projects open here (onOpen) even with live data; otherwise they open on GitHub. */
+  openRelated?: boolean;
+  /** More sections, under the description and technologies (the admin's status and actions). */
+  children?: ReactNode;
 }
 
 /** Side panel with everything about one repository. */
-export function RepoDrawer({ repo, view, source, onClose, onOpen }: RepoDrawerProps) {
+export function RepoDrawer({ repo, view, source, onClose, onOpen, openRelated = false, children }: RepoDrawerProps) {
   const panel = useRef<HTMLDivElement>(null);
   const stems = useMemo(() => new Set(view?.highlight ?? []), [view]);
   const inResults = !view || view.results.some((r) => r.full_name === repo.full_name);
@@ -79,6 +83,8 @@ export function RepoDrawer({ repo, view, source, onClose, onOpen }: RepoDrawerPr
               </span>
             ))}
           </div>
+
+          {children}
 
           {inResults && repo.reasons.length > 0 && (
             <Section title="Why it matched">
@@ -144,7 +150,7 @@ export function RepoDrawer({ repo, view, source, onClose, onOpen }: RepoDrawerPr
           )}
 
           {repo.links && (
-            <Section title="In the link graph" note="Links between the READMEs of the repositories we collected.">
+            <Section title="In the link graph">
               <dl className={styles.reasons}>
                 {repo.links.citedBy > 0 && (
                   <div>
@@ -175,11 +181,11 @@ export function RepoDrawer({ repo, view, source, onClose, onOpen }: RepoDrawerPr
           )}
 
           {repo.related.length > 0 && (
-            <Section title="Related projects" note="Linked to it, or listed next to it in the same README.">
+            <Section title="Related projects">
               <ul className={styles.related}>
                 {repo.related.map((x) => (
                   <li key={x.full_name}>
-                    <button onClick={() => (x.url ? window.open(x.url, "_blank", "noopener") : onOpen(x.full_name))} title={x.url && "Open on GitHub"}>
+                    <button onClick={() => (x.url && !openRelated ? window.open(x.url, "_blank", "noopener") : onOpen(x.full_name))} title={x.url && !openRelated ? "Open on GitHub" : undefined}>
                       <b>{x.full_name.split("/")[1]}</b>
                       <span>{x.description}</span>
                       <span className={ui.muted}>
@@ -211,7 +217,7 @@ export function RepoDrawer({ repo, view, source, onClose, onOpen }: RepoDrawerPr
   );
 }
 
-function Section({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
+export function Section({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
   return (
     <section className={styles.section}>
       <h3 className={styles.h3}>{title}</h3>

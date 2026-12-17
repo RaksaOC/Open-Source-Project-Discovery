@@ -1,6 +1,8 @@
 /* Admin domain: the shapes the three admin screens show, and the rules about them. No fetch, no React.
    Mirrors backend/app/admin/domain.py; src/data/api/admin.ts maps the API's JSON into these. */
 
+import type { LinkView, RelatedRepo } from "./search";
+
 export const THIN = 20; // a slice with fewer repositories than this needs a bigger quota or a lower star limit
 
 export type SliceStatus = "active" | "paused";
@@ -52,6 +54,17 @@ export interface Repo {
   updatedAt: Date | null;
   slices: string[];
   dropReason: string | null;
+}
+
+/** What the side panel shows beyond the table row. */
+export interface RepoDetail extends Repo {
+  url: string;
+  forks: number;
+  license: string;
+  topics: string[];
+  technologies: string[];
+  links: LinkView | null;
+  related: RelatedRepo[];
 }
 
 export interface Page<T> {

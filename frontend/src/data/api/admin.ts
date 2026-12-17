@@ -1,9 +1,10 @@
 /* The admin adapter: FastAPI's /api/admin/* (backend/app/admin/api.py), reached through Next's /api rewrite.
    The DTO types mirror the backend's response models; the mappers turn them into src/domain/admin.ts. */
 import type {
-  Check, CorpusSummary, Job, JobStatus, Page, PipelineSummary, ReleaseSummary, Repo, Run, Slice, Snapshot, Version,
+  Check, CorpusSummary, Job, JobStatus, Page, PipelineSummary, ReleaseSummary, Repo, RepoDetail, Run, Slice, Snapshot, Version,
 } from "@/domain/admin";
 import type { AdminServices } from "@/services/ports";
+import { linkView, relatedView, type LinkDto, type RelatedDto } from ".";
 import { get, send } from "./http";
 
 // ---- what the API sends ---------------------------------------------------------------------
@@ -19,6 +20,9 @@ interface CorpusDto {
 interface RepoDto {
   full_name: string; status: Repo["status"]; stars: number; language: string; description: string; pushed_at: string;
   last_fetched_at: Iso | null; updated_at: Iso | null; slices: string[]; drop_reason: string | null;
+}
+interface RepoDetailDto extends RepoDto {
+  url: string; forks: number; license: string; topics: string[]; technologies: string[]; links: LinkDto | null; related: RelatedDto[];
 }
 interface PageDto<T> { total: number; offset: number; items: T[] }
 interface RunDto {
@@ -54,6 +58,11 @@ const slice = (s: SliceDto): Slice => ({
 const repo = (r: RepoDto): Repo => ({
   fullName: r.full_name, status: r.status, stars: r.stars, language: r.language, description: r.description === "not specified" ? "" : r.description,
   pushedAt: r.pushed_at, lastFetchedAt: maybeDate(r.last_fetched_at), updatedAt: maybeDate(r.updated_at), slices: r.slices, dropReason: r.drop_reason,
+});
+
+const repoDetail = (r: RepoDetailDto): RepoDetail => ({
+  ...repo(r), url: r.url, forks: r.forks, license: r.license, topics: r.topics, technologies: r.technologies,
+  links: linkView(r.links), related: r.related.map(relatedView),
 });
 
 const run = (r: RunDto): Run => ({
@@ -104,6 +113,7 @@ export function createAdminServices(): AdminServices {
       discover: async (ids) => (await send<StartedDto>("POST", "/admin/discover", { slice_ids: ids })).run_id,
       repos: async (q, opts) => page(await get<PageDto<RepoDto>>("/admin/repos",
         { q: q.q, status: q.status, slice_id: q.sliceId, offset: q.offset, limit: q.limit }, opts?.signal), repo),
+      repo: async (name, opts) => repoDetail(await get<RepoDetailDto>(repoPath(name), undefined, opts?.signal)),
       setExcluded: async (name, excluded) => repo(await send<RepoDto>("PATCH", repoPath(name), { excluded })),
       refetch: async (name) => (await send<StartedDto>("POST", `${repoPath(name)}/refetch`)).run_id,
     },

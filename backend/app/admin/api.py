@@ -12,6 +12,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from app.domain import LinkInfo, RelatedRepo
+
 from . import domain as d
 from .services import Conflict, CorpusService, Invalid, NotFound, PipelineService, ReleaseService
 
@@ -58,6 +60,16 @@ class RepoOut(BaseModel):
     updated_at: datetime | None
     slices: list[str]
     drop_reason: str | None
+
+
+class RepoDetailOut(RepoOut):
+    url: str
+    forks: int
+    license: str
+    topics: list[str]
+    technologies: list[str]
+    links: LinkInfo | None              # from the live index; none when no README link touches it
+    related: list[RelatedRepo]
 
 
 T = TypeVar("T")
@@ -319,6 +331,18 @@ def repos(svc: CorpusDep, q: str = "", status_: Annotated[d.RepoStatus | None, Q
           limit: Annotated[int, Query(ge=1, le=100)] = 25) -> Page[RepoOut]:
     total, items = svc.repos(q, status_, slice_id, offset, limit)
     return Page(total=total, offset=offset, items=[RepoOut(**r.__dict__) for r in items])
+
+
+@router.get("/repos/{owner}/{name}")
+def repo(request: Request, svc: CorpusDep, owner: str, name: str) -> RepoDetailOut:
+    try:
+        x = svc.repo(f"{owner}/{name}")
+    except NotFound as e:
+        raise _http(e)
+    graph = request.app.state.links
+    return RepoDetailOut(**x.repo.__dict__, url=x.url, forks=x.forks, license=x.license, topics=x.topics,
+                         technologies=x.technologies, links=graph.info(x.repo.full_name),
+                         related=graph.related(x.repo.full_name))
 
 
 @router.patch("/repos/{owner}/{name}")

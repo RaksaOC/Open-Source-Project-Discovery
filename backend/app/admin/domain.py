@@ -69,6 +69,17 @@ class Repo:
     drop_reason: str | None = None
 
 
+@dataclass(frozen=True)
+class RepoDetail:
+    """One repository with what its panel shows beyond the table row."""
+    repo: Repo
+    url: str
+    forks: int
+    license: str
+    topics: list[str]
+    technologies: list[str]
+
+
 def on_axis(s: Slice, axis: Axis, name: str) -> bool:
     """Does the slice use this domain, framework or other-topic? (Frameworks and topics never mix.)"""
     if axis == "domain":

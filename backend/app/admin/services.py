@@ -132,6 +132,12 @@ class CorpusService:
                                  for s in chosen])
         return run
 
+    def repo(self, full_name: str) -> d.RepoDetail:
+        found = self.corpus.repo_detail(full_name)
+        if found is None:
+            raise NotFound(f"No repository called {full_name}.")
+        return found
+
     def repos(self, q: str, status: str | None, slice_id: int | None, offset: int, limit: int):
         return self.corpus.repos(q, status, slice_id, offset, limit)
 
