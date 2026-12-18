@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { Segmented } from "@/components/ui/Segmented";
 import { Select } from "@/components/ui/Select";
+import { Switch } from "@/components/ui/Switch";
 import { ToggleChip } from "@/components/ui/ToggleChip";
 import ui from "@/components/ui/primitives/primitives.module.css";
 import { capitalize } from "@/lib/format";
@@ -18,12 +19,7 @@ export function FilterPanel({ f }: { f: FilterModel }) {
     <>
       <Section title="Sort by">
         <Select value={f.sort} options={f.sortOptions} onChange={f.setSort} label="Sort results" className={styles.sort} />
-        {f.setPopular && (
-          <>
-            <ToggleChip label="Boost popular" on={!!f.popular} onToggle={() => f.setPopular!(!f.popular)} />
-            <p className={styles.hint}>Mixes in stars, forks and PageRank: 20% of the score.</p>
-          </>
-        )}
+        {f.setPopular && <Switch label="Boost popular" on={!!f.popular} onChange={f.setPopular} />}
       </Section>
       <Section title="Stars">
         <Segmented label="Minimum stars" value={String(filters.minStars)} options={STAR_OPTIONS} onChange={(v) => f.setFilters((x) => ({ ...x, minStars: +v }))} />
