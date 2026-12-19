@@ -2,7 +2,7 @@
 
 `corpus.csv` is the corpus every search method and every result in this project uses: **8,223 public GitHub
 repositories × 22 columns** (61 MB, UTF-8). It is a CSV copy of `backend/data/processed/corpus.parquet`, the same
-rows and values.
+rows and values, with the `technologies` column filled by the current cleaning step.
 
 ## How it was made
 
@@ -11,6 +11,8 @@ rows and values.
 2. **Clean:** READMEs turned into plain text (badges, images, code and link URLs removed) and cut at 20,000
    characters. Repositories with no README and no description (23) and non-English ones (411) were dropped,
    leaving 8,223.
+3. **Technologies:** frameworks, libraries and databases found in the description, topics and README
+   (`backend/config/technologies.yaml`): 7,010 repositories have at least one.
 
 The settings are in `backend/config/config.yaml`, the code in `backend/src/discovery/`.
 
