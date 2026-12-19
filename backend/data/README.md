@@ -14,4 +14,4 @@ Nothing in here is committed (see `.gitignore`). Run the pipeline to rebuild it.
 ## Source and terms
 
 - Public repository metadata and READMEs from the GitHub REST API, used under GitHub's terms of service with an authenticated token and within the rate limits.
-- README text keeps its owner's copyright and licence. We index it for search and show short snippets with a link back to the repository. We do not republish it.
+- README text keeps its owner's copyright and licence. We index it for search and show short snippets with a link back to the repository. The cleaned corpus is also in the repository as `dataset/corpus.csv`, only so the course results can be checked; every row links back to its repository.
